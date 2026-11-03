@@ -87,14 +87,53 @@ dir_ecosystems() { # dir
 }
 
 # Strings of a TOML array: `key = [...]` inside `[section]`, on one line or several.
-# A header may carry a trailing comment; the key may be quoted.
+# Comments outside strings are dropped first; the key may be quoted.
 toml_list() { # file section key
   [ -f "$1" ] || return 0
   awk -v sec="$2" -v key="$3" -v q="'" '
-    !buf && /^[[:space:]]*\[/ { h = $0; sub(/#.*$/, "", h); gsub(/[[:space:]]/, "", h); insec = (h == "[" sec "]"); next }
+    function uncomment(s,   i, c, out, inq) {
+      out = ""; inq = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (inq != "") {
+          if (c == "\\" && inq == "\"") { out = out c substr(s, i + 1, 1); i++; continue }
+          if (c == inq) inq = ""
+        } else if (c == "#") break
+        else if (c == "\"" || c == q) inq = c
+        out = out c
+      }
+      return out
+    }
+    { $0 = uncomment($0) }
+    !buf && /^[[:space:]]*\[/ { h = $0; gsub(/[[:space:]]/, "", h); insec = (h == "[" sec "]"); next }
     insec && !buf && $0 ~ ("^[[:space:]]*[\"" q "]?" key "[\"" q "]?[[:space:]]*=") { sub(/^[^=]*=/, ""); buf = " " }
     buf { buf = buf $0 "\n"; if (index($0, "]")) { print buf; exit } }
   ' "$1" | grep -oE "\"[^\"]*\"|'[^']*'" | tr -d "\"'" || true
+}
+
+# JSONC (deno.jsonc and friends) as plain JSON: drops // and /* */ comments outside
+# strings, then trailing commas.
+jsonc_to_json() { # file
+  awk '
+    { src = src $0 "\n" }
+    END {
+      n = length(src); i = 1; out = ""
+      while (i <= n) {
+        c = substr(src, i, 1); d = substr(src, i, 2)
+        if (instr) {
+          out = out c
+          if (c == "\\") { out = out substr(src, i + 1, 1); i += 2; continue }
+          if (c == "\"") instr = 0
+          i++; continue
+        }
+        if (d == "//") { while (i <= n && substr(src, i, 1) != "\n") i++; continue }
+        if (d == "/*") { j = index(substr(src, i + 2), "*/"); if (!j) break; i += j + 3; continue }
+        if (c == "\"") instr = 1
+        out = out c; i++
+      }
+      gsub(/,[[:space:]]*\]/, "]", out); gsub(/,[[:space:]]*}/, "}", out)
+      printf "%s", out
+    }' "$1"
 }
 
 # Items of a top-level YAML list, in block form (`key:` then `- item` lines) or flow
@@ -133,7 +172,7 @@ workspace_globs() { # root ecosystem
       yaml_list "$r/pnpm-workspace.yaml" packages ;;
     deno)
       for f in "$r/deno.json" "$r/deno.jsonc"; do
-        if [ -f "$f" ]; then jq -r '(.workspace // []) | if type == "array" then .[] else (.members // [])[] end' "$f" 2>/dev/null || true; fi
+        if [ -f "$f" ]; then jsonc_to_json "$f" | jq -r '(.workspace // []) | if type == "array" then .[] else (.members // [])[] end' 2>/dev/null || true; fi
       done ;;
     rust)
       toml_list "$r/Cargo.toml" workspace members
