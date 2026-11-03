@@ -8,10 +8,10 @@ Use [private vulnerability reporting](https://github.com/ivand890/project-bootst
 
 | Location | When | Content |
 |---|---|---|
-| `<project>/.claude/settings.json` | Always | Enabled plugins, marketplaces, ask/deny rules. Merged, nothing is deleted |
+| `<project>/.claude/settings.json` | Always | Enabled plugins, marketplaces, ask/deny rules. Merged, nothing is deleted; `--without` sets a plugin to `false` |
 | `<project>/CLAUDE.md` | Always | One block between markers |
 | `<project>/t3.json` | T3 only, if absent | The project scripts |
-| `~/.codex/config.toml` | `orchestrated` only, unless `--no-trust` | The project as `trusted` |
+| `~/.codex/config.toml` | `orchestrated` only, unless `--no-trust` | The project as `trusted`. A `trust_level` you set yourself is never changed |
 | `~/.config/init-project/ready` | Always | The project path |
 | Claude Code plugins and T3 project | As shown in the plan | Project-scope plugins and registered scripts |
 
@@ -33,4 +33,4 @@ These permissions reduce accidents; they are not a sandbox.
 - `Read` and `Edit` rules apply to Claude's file tools, not to shell commands such as `cat .env`. Use [sandboxing](https://code.claude.com/docs/en/sandboxing) for stronger isolation.
 - The `CLAUDE.md` rules are instructions that agents follow, not enforcement.
 - `ask` rules match command prefixes, so a wrapper script or a different invocation can avoid them.
-- `.env.example` stays readable on purpose. A secrets file with an unusual name is not covered.
+- Deny rules cannot have exceptions, so they list secret files by name instead of `.env*`: that keeps `.env.example`, `.env.sample` and `.env.template` readable. A secrets file with an unusual name (`.env.qa`, `secrets.env`, `.envrc`) is not covered; add your own rule for it.

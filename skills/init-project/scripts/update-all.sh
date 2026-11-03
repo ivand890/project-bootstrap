@@ -32,7 +32,9 @@ patch='{}'
 
 candidates() {
   cat "$READY_FILE" "$LEGACY_READY_FILE" 2>/dev/null
-  sed -n -e "s/^\[projects\.\"\(.*\)\"\]\$/\1/p" -e "s/^\[projects\.'\(.*\)'\]\$/\1/p" "$CODEX_CFG" 2>/dev/null
+  # Double-quoted keys are TOML-escaped; literal ones are not.
+  sed -n -e "s/^\[projects\.\"\(.*\)\"\]\$/\1/p" "$CODEX_CFG" 2>/dev/null | sed -e 's/\\"/"/g' -e 's/\\\\/\\/g'
+  sed -n -e "s/^\[projects\.'\(.*\)'\]\$/\1/p" "$CODEX_CFG" 2>/dev/null
 }
 
 while IFS= read -r root; do

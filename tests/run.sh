@@ -111,6 +111,10 @@ echo '{"model":"x","permissions":{"allow":["Bash(ls)"],"ask":["Bash(a)"]},"hooks
 bash "$S/setup.sh" "$d" --no-install >/dev/null
 check "existing settings kept" 'jq -e ".model == \"x\" and .permissions.allow == [\"Bash(ls)\"] and (.permissions.ask | index(\"Bash(a)\")) and has(\"hooks\")" "$d/.claude/settings.json" >/dev/null'
 check ".env protected for reads" 'jq -e ".permissions.deny | index(\"Read(**/.env)\")" "$d/.claude/settings.json" >/dev/null'
+for f in .env .env.local '.env.*.local' .env.development .env.test .env.staging .env.production .env.prod; do
+  check "$f protected for reads and edits" "jq -e '.permissions.deny | index(\"Read(**/$f)\") and index(\"Edit(**/$f)\")' '$d/.claude/settings.json' >/dev/null"
+done
+check ".env.example stays readable" '! jq -r ".permissions.deny[]" "$d/.claude/settings.json" | grep -qE "env\.(example|sample|template)|\.env\*|\.env\.\*\)"'
 
 d="$(new badjson)"; mkdir -p "$d/.claude"; echo '{nope' > "$d/.claude/settings.json"
 bash "$S/setup.sh" "$d" --no-install >/dev/null 2>&1; rc=$?
@@ -147,6 +151,18 @@ d="$(new without-all)"
 out="$(bash "$S/setup.sh" "$d" --no-install --profile orchestrated --without codex 2>&1)"; rc=$?
 check "--without leaving no plugins works on bash 3.2" '[ "$rc" = 0 ]' "$out"
 
+d="$(new without-later)"; echo '{"dependencies":{"stripe":"1"}}' > "$d/package.json"
+bash "$S/setup.sh" "$d" --no-install >/dev/null
+check "stripe enabled on first run" 'jq -e ".enabledPlugins[\"stripe@claude-plugins-official\"] == true" "$d/.claude/settings.json" >/dev/null'
+out="$(bash "$S/setup.sh" "$d" --no-install --without stripe)"
+check "--without disables a plugin enabled earlier" 'jq -e ".enabledPlugins[\"stripe@claude-plugins-official\"] == false" "$d/.claude/settings.json" >/dev/null && grep -q "disabling stripe" <<< "$out"' "$out"
+check "--without keeps the integration permissions" 'jq -e ".permissions | tostring | test(\"stripe\"; \"i\")" "$d/.claude/settings.json" >/dev/null'
+out="$(bash "$S/setup.sh" "$d" --no-install)"
+check "a disabled plugin stays off on later runs" 'jq -e ".enabledPlugins[\"stripe@claude-plugins-official\"] == false" "$d/.claude/settings.json" >/dev/null && ! grep -q STATUS:changed:settings <<< "$out"' "$out"
+d="$(new without-fresh)"; echo '{"dependencies":{"stripe":"1"}}' > "$d/package.json"
+bash "$S/setup.sh" "$d" --no-install --without stripe >/dev/null
+check "--without on a fresh project writes no false entry" '! jq -e ".enabledPlugins | has(\"stripe@claude-plugins-official\")" "$d/.claude/settings.json" >/dev/null'
+
 d="$(new respect)"; bash "$S/setup.sh" "$d" --no-install >/dev/null
 echo '{"dependencies":{"stripe":"1"}}' > "$d/package.json"
 out="$(bash "$S/setup.sh" "$d" --no-install)"
@@ -167,6 +183,18 @@ check "base block has no T3 tool references" '! grep -qE "delegate_task|request_
 
 d="$T/q\"uote"; mkdir -p "$d"; bash "$S/setup.sh" "$d" --no-install >/dev/null
 check "path with quote is escaped in TOML" 'grep -qF "q\\\"uote\"]" "$HOME/.codex/config.toml"'
+bash "$S/setup.sh" "$d" --no-install >/dev/null
+check "path with quote: second run adds no duplicate section" '[ "$(grep -cF "q\\\"uote\"]" "$HOME/.codex/config.toml")" = 1 ]'
+check "doctor sees the trust of a path with quote" '! bash "$S/doctor.sh" "$d" 2>/dev/null | grep -q "Codex trust"'
+d="$(new untrusted)"; printf '\n[projects."%s"]\ntrust_level = "untrusted"\n' "$d" >> "$HOME/.codex/config.toml"
+out="$(bash "$S/setup.sh" "$d" --no-install)"
+check "explicit untrusted is kept and reported" 'grep -q "STATUS:kept:codex_trust untrusted" <<< "$out" && ! grep -q "already trusts" <<< "$out" && [ "$(grep -cF "[projects.\"$d\"]" "$HOME/.codex/config.toml")" = 1 ] && grep -A1 -F "[projects.\"$d\"]" "$HOME/.codex/config.toml" | grep -q "\"untrusted\""' "$out"
+d="$(new nolevel)"; printf '\n[projects."%s"]\n' "$d" >> "$HOME/.codex/config.toml"
+bash "$S/setup.sh" "$d" --no-install >/dev/null
+check "section without trust_level is filled in, not repeated" '[ "$(grep -cF "[projects.\"$d\"]" "$HOME/.codex/config.toml")" = 1 ] && grep -A1 -F "[projects.\"$d\"]" "$HOME/.codex/config.toml" | grep -q "trust_level = \"trusted\""'
+if command -v python3 >/dev/null && python3 -c "import tomllib" 2>/dev/null; then
+  check "Codex config stays valid TOML" 'python3 -I -c "import sys, tomllib; tomllib.load(open(sys.argv[1], \"rb\"))" "$HOME/.codex/config.toml"'
+fi
 d="$T/with space"; mkdir -p "$d"; echo '{"scripts":{"test":"x"}}' > "$d/package.json"
 bash "$S/setup.sh" "$d" --no-install >/dev/null; rc=$?
 check "path with spaces works" '[ "$rc" = 0 ] && [ -f "$d/CLAUDE.md" ]'
@@ -240,7 +268,15 @@ expect just 'printf "lint:\n  true\n" > justfile' lint "just lint"
 expect makeyield 'touch go.mod; printf "test:\n\ttrue\n" > Makefile' test "go test ./..."
 expect poly 'touch go.mod Cargo.toml' test "cargo test && go test ./..."
 expect subdirs 'mkdir backend web; touch backend/go.mod; echo "{}" > web/package.json' install "(cd backend && go mod download) && (cd web && npm install)"
-expect workspace 'echo "{}" > package.json; mkdir -p apps/a; echo "{}" > apps/a/package.json' install "npm install"
+expect workspace 'echo "{\"workspaces\":[\"apps/*\"]}" > package.json; mkdir -p apps/a; echo "{}" > apps/a/package.json' install "npm install"
+expect wsobject 'echo "{\"workspaces\":{\"packages\":[\"./apps/*\"]}}" > package.json; mkdir -p apps/a; echo "{}" > apps/a/package.json' install "npm install"
+expect pnpmws 'echo "{}" > package.json; printf "packages:\n  - \"apps/*\"\n  - \"!apps/legacy\"\n" > pnpm-workspace.yaml; touch pnpm-lock.yaml; mkdir -p apps/a apps/legacy; echo "{}" > apps/a/package.json; echo "{}" > apps/legacy/package.json' install "pnpm install --frozen-lockfile && (cd apps/legacy && npm install)"
+expect nonmember 'echo "{\"devDependencies\":{\"prettier\":\"3\"}}" > package.json; mkdir -p apps/web; echo "{\"scripts\":{\"test\":\"x\",\"dev\":\"x\"}}" > apps/web/package.json' test "(cd apps/web && npm run test)"
+expect nonmemberdev 'echo "{}" > package.json; mkdir -p apps/web; echo "{\"scripts\":{\"dev\":\"x\"}}" > apps/web/package.json' dev "(cd apps/web && npm run dev)"
+expect cargows 'printf "[workspace]\nmembers = [\n  \"crates/*\",\n  \"apps/cli\",\n]\n" > Cargo.toml; mkdir -p apps/cli apps/other; touch apps/cli/Cargo.toml apps/other/Cargo.toml' install "cargo fetch && (cd apps/other && cargo fetch)"
+expect gowork 'touch go.mod; printf "go 1.22\n\nuse (\n\t.\n\t./services/api // main API\n)\n" > go.work; mkdir -p services/api services/jobs; touch services/api/go.mod services/jobs/go.mod' install "go mod download && (cd services/jobs && go mod download)"
+expect uvws 'printf "[tool.uv.workspace]\nmembers = [\"packages/*\"]\n" > pyproject.toml; touch uv.lock; mkdir -p packages/a; touch packages/a/pyproject.toml' install "uv sync --frozen"
+expect gradlemods 'touch gradlew; mkdir -p app; touch app/build.gradle.kts' install "./gradlew --quiet dependencies"
 expect samples 'mkdir -p examples/a; touch examples/go.mod' install ""
 expect none ':' install ""
 

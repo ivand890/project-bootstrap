@@ -86,8 +86,79 @@ dir_ecosystems() { # dir
   return 0
 }
 
-# "<relative dir> <ecosystem>" lines. A manifest at the root covers its workspace, so the
-# same ecosystem in a subfolder is not listed again.
+# Strings of a TOML array: `key = [...]` inside `[section]`, on one line or several.
+toml_list() { # file section key
+  [ -f "$1" ] || return 0
+  awk -v sec="$2" -v key="$3" '
+    /^[[:space:]]*\[/ { h = $0; gsub(/[[:space:]]/, "", h); insec = (h == "[" sec "]"); next }
+    insec && !buf && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") { buf = " " }
+    buf { buf = buf $0 "\n"; if (index($0, "]")) { print buf; exit } }
+  ' "$1" | grep -oE '"[^"]*"' | tr -d '"' || true
+}
+
+# Items of a top-level YAML block list (`key:` followed by `- item` lines).
+yaml_list() { # file key
+  [ -f "$1" ] || return 0
+  awk -v key="$2" -v q="'" '
+    $0 ~ ("^" key ":[[:space:]]*$") { on = 1; next }
+    on && /^[[:space:]]*-/ {
+      s = $0; sub(/^[[:space:]]*-[[:space:]]*/, "", s); sub(/[[:space:]]+#.*$/, "", s)
+      gsub("^[\"" q "]|[\"" q "]$", "", s); print s; next
+    }
+    on && /^[[:space:]]*(#.*)?$/ { next }
+    on { exit }
+  ' "$1"
+}
+
+# Globs of the members a root manifest declares as its workspace; "!glob" excludes.
+# Gradle, Maven and .NET builds include their modules from the root, so they cover all.
+workspace_globs() { # root ecosystem
+  local r="$1" f
+  case "$2" in
+    node)
+      jq -r '.workspaces | if type == "array" then .[] elif type == "object" then (.packages // [])[] else empty end' \
+        "$r/package.json" 2>/dev/null || true
+      yaml_list "$r/pnpm-workspace.yaml" packages ;;
+    deno)
+      for f in "$r/deno.json" "$r/deno.jsonc"; do
+        if [ -f "$f" ]; then jq -r '(.workspace // []) | if type == "array" then .[] else (.members // [])[] end' "$f" 2>/dev/null || true; fi
+      done ;;
+    rust)
+      toml_list "$r/Cargo.toml" workspace members
+      toml_list "$r/Cargo.toml" workspace exclude | sed 's/^/!/' ;;
+    python)
+      toml_list "$r/pyproject.toml" tool.uv.workspace members
+      toml_list "$r/pyproject.toml" tool.uv.workspace exclude | sed 's/^/!/' ;;
+    go)
+      [ -f "$r/go.work" ] && awk '
+        { sub(/\/\/.*$/, "") }
+        /^use[[:space:]]*\(/ { on = 1; next }
+        on && /^[[:space:]]*\)/ { on = 0; next }
+        on { print; next }
+        /^use[[:space:]]/ { sub(/^use[[:space:]]+/, ""); print }
+      ' "$r/go.work" | tr -d ' \t"'
+      return 0 ;;
+    dart) yaml_list "$r/pubspec.yaml" workspace ;;
+    elixir) grep -oE 'apps_path:[[:space:]]*"[^"]+"' "$r/mix.exs" 2>/dev/null | sed -E 's/.*"([^"]+)"/\1\/*/' || true ;;
+    gradle|maven|dotnet) echo '*' ;;
+  esac
+}
+
+in_workspace() { # root ecosystem rel
+  local pat neg hit=1
+  while IFS= read -r pat; do
+    case "$pat" in '!'*) pat="${pat#!}"; neg=1 ;; *) neg=0 ;; esac
+    pat="${pat#./}"; pat="${pat%/}"
+    [ -n "$pat" ] || continue
+    # shellcheck disable=SC2254 # $pat is a glob on purpose
+    case "$3" in $pat) if [ "$neg" = 1 ]; then return 1; fi; hit=0 ;; esac
+  done < <(workspace_globs "$1" "$2")
+  return "$hit"
+}
+
+# "<relative dir> <ecosystem>" lines. A nested project is left out only when the root
+# manifest of the same ecosystem declares it as a workspace member: then the root's
+# commands cover it. Otherwise it gets its own commands.
 project_ecosystems() { # root
   local root="$1" rel eco root_ecos=""
   while IFS= read -r rel; do
@@ -96,7 +167,7 @@ project_ecosystems() { # root
       if [ "$rel" = "." ]; then
         root_ecos="$root_ecos $eco "
       else
-        case "$root_ecos" in *" $eco "*) continue ;; esac
+        case "$root_ecos" in *" $eco "*) if in_workspace "$root" "$eco" "$rel"; then continue; fi ;; esac
       fi
       printf '%s %s\n' "$rel" "$eco"
     done < <(dir_ecosystems "$root/$rel")
@@ -141,4 +212,19 @@ eco_tool() { # dir ecosystem
     elixir) echo mix ;;
     dart) if grep -qs 'sdk: *flutter' "$1/pubspec.yaml"; then echo flutter; else echo dart; fi ;;
   esac
+}
+
+# Codex keys projects by path: [projects."<escaped>"] or the literal [projects.'<path>'].
+codex_section_dq() { printf '[projects."%s"]' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"; }
+
+# Prints the trust_level of the project's section in Codex's config: "none" when the
+# section has no trust_level, nothing when there is no section.
+codex_trust_level() { # dir
+  [ -f "$CODEX_CFG" ] || return 0
+  DQ="$(codex_section_dq "$1")" SQ="[projects.'$1']" awk '
+    { t = $0; sub(/^[[:space:]]+/, "", t); sub(/[[:space:]]+$/, "", t) }
+    t ~ /^\[/ { if (found) exit; if (t == ENVIRON["DQ"] || t == ENVIRON["SQ"]) { found = 1; level = "none" }; next }
+    found && t ~ /^trust_level[[:space:]]*=/ && match(t, /"[^"]*"/) { level = substr(t, RSTART + 1, RLENGTH - 2) }
+    END { if (found) print level }
+  ' "$CODEX_CFG"
 }

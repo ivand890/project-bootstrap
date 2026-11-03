@@ -209,11 +209,26 @@ enabled_json='{}'
 if [ "$RESPECT" = 0 ] && [ -n "${plugins[*]+x}" ]; then
   enabled_json="$(printf '%s\n' "${plugins[@]}" | jq -R . | jq -s 'map({(.): true}) | add')"
 fi
-merged="$(jq -s --argjson enabled "$enabled_json" '
+# --without also turns off a plugin an earlier run enabled. Its permission rules stay:
+# they only add caution.
+disabled=()
+if [ "$RESPECT" = 0 ]; then
+  IFS=',' read -r -a skip <<< "$WITHOUT"
+  for p in ${skip[@]+"${skip[@]}"}; do
+    [ -n "$p" ] || continue
+    if in_csv "$p" "$known_ids"; then p="$(jq -r '.plugin // ""' "$SKILL_DIR/integrations/$p.json")"; else p="$(plugin_id "$p")"; fi
+    if [ -n "$p" ] && jq -e --arg p "$p" '.enabledPlugins[$p] == true' <<< "$current" >/dev/null; then
+      disabled+=("$p"); say "  -> disabling $p"
+    fi
+  done
+fi
+disabled_json="$(printf '%s\n' ${disabled[@]+"${disabled[@]}"} | jq -R . | jq -cs 'map(select(. != ""))')"
+merged="$(jq -s --argjson enabled "$enabled_json" --argjson disabled "$disabled_json" '
   def uniq: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
   .[0] as $cur | .[1:] as $pre |
   $cur
   | .enabledPlugins = (($cur.enabledPlugins // {}) + $enabled)
+  | reduce $disabled[] as $p (.; .enabledPlugins[$p] = false)
   | .extraKnownMarketplaces = (($cur.extraKnownMarketplaces // {}) + ($pre | map(.marketplace // {}) | add))
   | .permissions.ask = ((($cur.permissions.ask // []) + ($pre | map(.ask // []) | add)) | uniq)
   | .permissions.deny = ((($cur.permissions.deny // []) + ($pre | map(.deny // []) | add)) | uniq)
@@ -299,15 +314,30 @@ fi
 if [ "$PROFILE" = orchestrated ] && [ "$TRUST" = 1 ]; then
   if ! command -v codex >/dev/null && [ ! -d "$HOME/.codex" ]; then
     say "  ! Codex is not installed on this machine: trust not configured"; say "STATUS:failed:codex not installed"
-  elif grep -qF "[projects.\"$DIR\"]" "$CODEX_CFG" 2>/dev/null || grep -qF "[projects.'$DIR']" "$CODEX_CFG" 2>/dev/null; then
-    say "  ok Codex already trusts the project"
   else
-    say "  -> marking the project as trusted in ~/.codex/config.toml"; say "STATUS:changed:codex_trust"
-    if [ "$DRY" = 0 ]; then
-      mkdir -p "$(dirname "$CODEX_CFG")"
-      toml_path="$(printf '%s' "$DIR" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
-      printf '\n[projects."%s"]\ntrust_level = "trusted"\n' "$toml_path" >> "$CODEX_CFG"
-    fi
+    level="$(codex_trust_level "$DIR")"
+    case "$level" in
+      trusted) say "  ok Codex already trusts the project" ;;
+      none|"")
+        say "  -> marking the project as trusted in ~/.codex/config.toml"; say "STATUS:changed:codex_trust"
+        if [ "$DRY" = 0 ]; then
+          mkdir -p "$(dirname "$CODEX_CFG")"
+          if [ "$level" = none ]; then
+            # The section exists without trust_level: fill it in rather than repeat the table,
+            # which would make the file invalid TOML.
+            DQ="$(codex_section_dq "$DIR")" SQ="[projects.'$DIR']" awk '
+              { print; t = $0; sub(/^[[:space:]]+/, "", t); sub(/[[:space:]]+$/, "", t) }
+              !done && (t == ENVIRON["DQ"] || t == ENVIRON["SQ"]) { print "trust_level = \"trusted\""; done = 1 }
+            ' "$CODEX_CFG" | atomic_write "$CODEX_CFG"
+          else
+            printf '\n%s\ntrust_level = "trusted"\n' "$(codex_section_dq "$DIR")" >> "$CODEX_CFG"
+          fi
+        fi ;;
+      *)
+        # An explicit choice by the user; do not override it.
+        say "  ! Codex has the project as trust_level = \"$level\"; leaving it. Change it in ~/.codex/config.toml to trust it."
+        say "STATUS:kept:codex_trust $level" ;;
+    esac
   fi
 fi
 

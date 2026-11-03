@@ -33,9 +33,9 @@ Run the same command without `--dry-run`. It is idempotent:
 - resolves a subfolder or linked worktree to the main checkout, and refuses the home directory;
 - picks the profile: `orchestrated` needs T3 and Codex, `base` is everything else;
 - installs plugins for integrations marked `auto`; those marked `suggest` get their permissions and limits, and the plugin only with `--with <id>`;
-- merges `.claude/settings.json` without deleting anything;
+- merges `.claude/settings.json` without deleting anything; `--without` sets a plugin enabled earlier to `false`;
 - adds or updates the managed block in `CLAUDE.md`, writing through symlinks;
-- with the `orchestrated` profile, adds the project to `~/.codex/config.toml` as trusted (`--no-trust` skips it);
+- with the `orchestrated` profile, adds the project to `~/.codex/config.toml` as trusted (`--no-trust` skips it), and never overrides a `trust_level` the user set;
 - prints `SCRIPTS_JSON=[...]` and `STATUS:` lines.
 
 How to read `STATUS:`:
@@ -44,6 +44,7 @@ How to read `STATUS:`:
 - `unmarked`: an orchestration section exists without markers. Show the difference and offer to migrate it, keeping the project's own limits.
 - `failed:*`: name it in the report.
 - `hint:*`: mention the suggestion in the report; do not act on it.
+- `kept:codex_trust <level>`: the user set that trust level for the project in Codex. Report it; do not change it.
 
 ## 3. Register in T3 (`orchestrated` profile with `t3-code` MCP tools only)
 
