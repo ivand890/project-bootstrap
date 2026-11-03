@@ -304,6 +304,8 @@ expect pnpmflowml "echo '{}' > package.json; printf \"packages: [\\n  'apps/*',\
 expect uvexclcomment 'printf "[tool.uv.workspace]\nmembers = [\"packages/*\"]\nexclude = [\n  # \"packages/a\"\n]\n" > pyproject.toml; touch uv.lock; mkdir -p packages/a; touch packages/a/pyproject.toml' install "uv sync --frozen"
 expect tomlhashstr 'printf "[workspace]\nmembers = [\"crates/#1\", \"apps/cli\"] # note\n" > Cargo.toml; mkdir -p apps/cli; touch apps/cli/Cargo.toml' install "cargo fetch"
 expect denojsonc 'printf "{\n  // members\n  \"workspace\": [\n    \"./packages/a\", /* main */\n  ],\n  \"lint\": { \"rules\": { \"exclude\": [\"no-explicit-any\"], }, },\n  \"x\": \"http://a/*b*/\",\n}\n" > deno.jsonc; mkdir -p packages/a; echo "{}" > packages/a/deno.json' test "deno test"
+expect npmbraces 'echo "{\"workspaces\":[\"apps/{a,b}\",\"libs/x\"]}" > package.json; mkdir -p apps/a apps/b apps/c; for m in a b c; do echo "{}" > apps/$m/package.json; done' install "npm install && (cd apps/c && npm install)"
+expect pnpmflowcomment "echo '{}' > package.json; printf \"packages: [ # members\\n  'apps/*', # all apps\\n  'a#b'\\n]\\n\" > pnpm-workspace.yaml; touch pnpm-lock.yaml; mkdir -p apps/a; echo '{}' > apps/a/package.json" install "pnpm install --frozen-lockfile"
 expect gradlemods 'touch gradlew; mkdir -p app; touch app/build.gradle.kts' install "./gradlew --quiet dependencies"
 expect samples 'mkdir -p examples/a; touch examples/go.mod' install ""
 expect none ':' install ""

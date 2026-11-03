@@ -137,10 +137,21 @@ jsonc_to_json() { # file
 }
 
 # Items of a top-level YAML list, in block form (`key:` then `- item` lines) or flow
-# form (`key: [a, b]`, on one line or several).
+# form (`key: [a, b]`, on one line or several). Comments outside quotes are dropped.
 yaml_list() { # file key
   [ -f "$1" ] || return 0
   awk -v key="$2" -v q="'" '
+    function uncomment(s,   i, c, out, inq) {
+      out = ""; inq = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (inq != "") { if (c == inq) inq = "" }
+        else if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[ \t]/)) break
+        else if (c == "\"" || c == q) inq = c
+        out = out c
+      }
+      return out
+    }
     function item(s) {
       sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s)
       gsub("^[\"" q "]|[\"" q "]$", "", s); if (s != "") print s
@@ -148,15 +159,16 @@ yaml_list() { # file key
     function flow(s,   n, i, parts) {
       sub(/\].*$/, "", s); n = split(s, parts, ","); for (i = 1; i <= n; i++) item(parts[i])
     }
+    { $0 = uncomment($0) }
     inflow { buf = buf " " $0; if (index($0, "]")) { flow(buf); exit }; next }
     $0 ~ ("^" key ":[[:space:]]*\\[") {
       buf = $0; sub(/^[^[]*\[/, "", buf)
       if (index(buf, "]")) { flow(buf); exit }
       inflow = 1; next
     }
-    $0 ~ ("^" key ":[[:space:]]*(#.*)?$") { on = 1; next }
-    on && /^[[:space:]]*-/ { s = $0; sub(/^[[:space:]]*-/, "", s); sub(/[[:space:]]+#.*$/, "", s); item(s); next }
-    on && /^[[:space:]]*(#.*)?$/ { next }
+    $0 ~ ("^" key ":[[:space:]]*$") { on = 1; next }
+    on && /^[[:space:]]*-/ { s = $0; sub(/^[[:space:]]*-/, "", s); item(s); next }
+    on && /^[[:space:]]*$/ { next }
     on { exit }
   ' "$1"
 }
@@ -195,14 +207,26 @@ workspace_globs() { # root ecosystem
   esac
 }
 
+# Brace alternatives of a glob, one per line: apps/{a,b} -> apps/a, apps/b. Bash case
+# patterns do not expand braces, but npm, pnpm and Yarn workspace globs do.
+expand_braces() { # glob
+  local pre rest body post alt alts
+  case "$1" in *'{'*','*'}'*) ;; *) printf '%s\n' "$1"; return 0 ;; esac
+  pre="${1%%\{*}"; rest="${1#*\{}"; body="${rest%%\}*}"; post="${rest#*\}}"
+  IFS=',' read -r -a alts <<< "$body"
+  for alt in ${alts[@]+"${alts[@]}"}; do expand_braces "$pre$alt$post"; done
+}
+
 in_workspace() { # root ecosystem rel
-  local pat neg hit=1
-  while IFS= read -r pat; do
-    case "$pat" in '!'*) pat="${pat#!}"; neg=1 ;; *) neg=0 ;; esac
-    pat="${pat#./}"; pat="${pat%/}"
-    [ -n "$pat" ] || continue
-    # shellcheck disable=SC2254 # $pat is a glob on purpose
-    case "$3" in $pat) if [ "$neg" = 1 ]; then return 1; fi; hit=0 ;; esac
+  local glob pat neg hit=1
+  while IFS= read -r glob; do
+    case "$glob" in '!'*) glob="${glob#!}"; neg=1 ;; *) neg=0 ;; esac
+    while IFS= read -r pat; do
+      pat="${pat#./}"; pat="${pat%/}"
+      [ -n "$pat" ] || continue
+      # shellcheck disable=SC2254 # $pat is a glob on purpose
+      case "$3" in $pat) if [ "$neg" = 1 ]; then return 1; fi; hit=0 ;; esac
+    done < <(expand_braces "$glob")
   done < <(workspace_globs "$1" "$2")
   return "$hit"
 }
