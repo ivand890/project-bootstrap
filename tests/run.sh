@@ -210,6 +210,9 @@ check "header with inner spaces is found" 'grep -q "already trusts" <<< "$out" &
 d="$(new dotted)"; printf '\n[projects]\n"%s".trust_level = "trusted"\n' "$d" >> "$HOME/.codex/config.toml"
 out="$(bash "$S/setup.sh" "$d" --no-install)"
 check "unfamiliar form is left alone" 'grep -q "STATUS:kept:codex_trust unknown" <<< "$out" && [ "$(grep -cF "\"$d\"" "$HOME/.codex/config.toml")" = 1 ]' "$out"
+d="$(new triple-quoted)"; printf '\n[projects."%s"]\ntrust_level = """untrusted"""\n' "$d" >> "$HOME/.codex/config.toml"
+out="$(bash "$S/setup.sh" "$d" --no-install)"
+check "unparsed trust value is left alone" 'grep -q "STATUS:kept:codex_trust unknown" <<< "$out" && [ "$(grep -cF "\"$d\"" "$HOME/.codex/config.toml")" = 1 ]' "$out"
 if command -v python3 >/dev/null && python3 -c "import tomllib" 2>/dev/null; then
   check "Codex config stays valid TOML" 'python3 -I -c "import sys, tomllib; tomllib.load(open(sys.argv[1], \"rb\"))" "$HOME/.codex/config.toml"'
 fi

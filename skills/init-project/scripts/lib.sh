@@ -256,11 +256,13 @@ codex_trust_level() { # dir
     { t = trim($0) }
     t ~ /^\[/ { if (found) exit; if (is_header(t) && names_project(t)) { found = 1; level = "none" } else if (names_project(t)) seen = 1; next }
     found && t ~ ("^[\"" q "]?trust_level[\"" q "]?[[:space:]]*=") {
-      v = t; sub(/^[^=]*=[[:space:]]*/, "", v)
-      if (match(v, "^(\"[^\"]*\"|" q "[^" q "]*" q ")")) level = substr(v, 2, RLENGTH - 2); else level = "unknown"
+      # Only a plain one-word string is understood; anything else (multi-line strings,
+      # escapes, ...) is "unknown", never mistaken for a missing value.
+      v = t; sub(/^[^=]*=[[:space:]]*/, "", v); level = "unknown"
+      if (match(v, "^(\"[A-Za-z_-]+\"|" q "[A-Za-z_-]+" q ")") && substr(v, RLENGTH + 1) ~ /^[[:space:]]*(#.*)?$/) level = substr(v, 2, RLENGTH - 2)
     }
     !found && names_project(t) { seen = 1 }
-    END { if (found) print level; else if (seen) print "unknown" }
+    END { if (found) print (level == "" ? "unknown" : level); else if (seen) print "unknown" }
   '
 }
 
