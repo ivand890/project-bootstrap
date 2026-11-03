@@ -156,8 +156,18 @@ yaml_list() { # file key
       sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s)
       gsub("^[\"" q "]|[\"" q "]$", "", s); if (s != "") print s
     }
-    function flow(s,   n, i, parts) {
-      sub(/\].*$/, "", s); n = split(s, parts, ","); for (i = 1; i <= n; i++) item(parts[i])
+    function flow(s,   i, c, cur, inq) {
+      # Split at commas outside quotes, so a quoted glob such as apps/{a,b} stays one item.
+      cur = ""; inq = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (inq != "") { if (c == inq) inq = "" }
+        else if (c == "\"" || c == q) inq = c
+        else if (c == ",") { item(cur); cur = ""; continue }
+        else if (c == "]") break
+        cur = cur c
+      }
+      item(cur)
     }
     { $0 = uncomment($0) }
     inflow { buf = buf " " $0; if (index($0, "]")) { flow(buf); exit }; next }
@@ -187,8 +197,15 @@ workspace_globs() { # root ecosystem
         if [ -f "$f" ]; then jsonc_to_json "$f" | jq -r '(.workspace // []) | if type == "array" then .[] else (.members // [])[] end' 2>/dev/null || true; fi
       done ;;
     rust)
-      toml_list "$r/Cargo.toml" workspace members
-      toml_list "$r/Cargo.toml" workspace exclude | sed 's/^/!/' ;;
+      # Cargo will not build a crate under a workspace root unless it is a member, and
+      # path dependencies of members join implicitly. So every nested crate is covered
+      # except those the root excludes and those that are workspace roots themselves.
+      grep -qsE '^[[:space:]]*\[workspace\]' "$r/Cargo.toml" || return 0
+      echo '*'
+      toml_list "$r/Cargo.toml" workspace exclude | sed -e 's/^/!/' -e 'p' -e 's/$/\/*/'
+      while IFS= read -r f; do
+        if [ "$f" != . ] && grep -qsE '^[[:space:]]*\[workspace\]' "$r/$f/Cargo.toml"; then printf '!%s\n' "$f"; fi
+      done < <(project_dirs "$r") ;;
     python)
       toml_list "$r/pyproject.toml" tool.uv.workspace members
       toml_list "$r/pyproject.toml" tool.uv.workspace exclude | sed 's/^/!/' ;;
