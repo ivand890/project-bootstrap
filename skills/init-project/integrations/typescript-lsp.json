@@ -1,0 +1,1 @@
+{"id": "typescript-lsp", "plugin": "typescript-lsp@claude-plugins-official", "install": "suggest", "detect": {"files": ["tsconfig.json"]}}

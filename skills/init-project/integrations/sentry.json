@@ -1,0 +1,1 @@
+{"id": "sentry", "plugin": "sentry@claude-plugins-official", "install": "suggest", "detect": {"npm": "^@sentry/", "pkg": ["sentry-sdk", "sentry-ruby", "sentry-go", "sentry"]}}

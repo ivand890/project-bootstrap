@@ -1,0 +1,1 @@
+{"id": "rust-analyzer-lsp", "plugin": "rust-analyzer-lsp@claude-plugins-official", "install": "suggest", "detect": {"files": ["Cargo.toml"]}}

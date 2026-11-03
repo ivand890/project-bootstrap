@@ -1,0 +1,1 @@
+{"id": "pyright-lsp", "plugin": "pyright-lsp@claude-plugins-official", "install": "suggest", "detect": {"files": ["pyproject.toml", "requirements.txt"]}}

@@ -1,0 +1,18 @@
+# Claude → Codex orchestration
+
+Claude is architect and orchestrator; Codex implements. The user only talks to Claude.
+
+1. **Plan.** Claude understands the request, reads the relevant code and splits the work into bounded tasks (under ~20 Codex minutes each).
+2. **Delegate.** All implementation goes to Codex through T3's `delegate_task`, without the user asking, following the `delegate-codex` skill (model, effort, isolation, brief template, `clientRequestId`). Keep the `taskId` and end the turn: T3 wakes this thread when Codex finishes.
+3. **Verify.** Claude does not accept a "tests pass" from Codex: it runs the verification commands itself and reviews the full diff against the acceptance criteria.
+4. **Iterate.** If something fails, a new `delegate_task` round (another `clientRequestId`) with the original brief, the exact error and what is missing; a delegated review or re-check is also a new `delegate_task`, never `t3_thread_send`. Claude fixes small review findings itself. After three failed attempts on the same task, stop and report to the user.
+5. **Close.** Summarize what changed and how it was verified. Commit, push or PR only when the user asks.
+
+Do not delegate with the plugin's `codex:codex-rescue` subagent: it runs inside Claude's process and dies when T3 closes the session. The `codex` plugin stays for `/codex:review` and `/codex:adversarial-review`.
+
+Claude may edit directly only for trivial changes (typos, one line of configuration, docs). If Codex is unavailable, say so and wait for instructions: do not switch provider or implement another way unless the user asks.
+
+Limits for Codex (include them in the brief when they apply):
+- Do not read or copy `.env*`, keys or secrets; do not put them in prompts or logs. If Claude needs a secret, it asks with `request_secret`, never through chat.
+- No network access except to install authorized dependencies.
+- Do not relax validations, tests or security rules to make a test pass.

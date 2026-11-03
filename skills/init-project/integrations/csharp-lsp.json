@@ -1,0 +1,1 @@
+{"id": "csharp-lsp", "plugin": "csharp-lsp@claude-plugins-official", "install": "suggest", "detect": {"files": ["*.csproj", "*.sln"]}}

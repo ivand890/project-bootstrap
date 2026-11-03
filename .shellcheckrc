@@ -1,0 +1,2 @@
+# Constants live in lib.sh and tests read variables through eval.
+disable=SC2034

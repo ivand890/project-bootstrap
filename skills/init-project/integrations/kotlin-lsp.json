@@ -1,0 +1,1 @@
+{"id": "kotlin-lsp", "plugin": "kotlin-lsp@claude-plugins-official", "install": "suggest", "detect": {"files": ["build.gradle.kts"]}}

@@ -1,0 +1,33 @@
+{
+  "id": "supabase",
+  "plugin": "supabase@claude-plugins-official",
+  "install": "auto",
+  "detect": {"npm": "^@supabase/", "pkg": ["supabase", "supabase-py", "supabase-go", "supabase_flutter"], "files": ["supabase"]},
+  "ask": [
+    "mcp__plugin_supabase_supabase__execute_sql",
+    "mcp__plugin_supabase_supabase__apply_migration",
+    "mcp__plugin_supabase_supabase__deploy_edge_function",
+    "mcp__plugin_supabase_supabase__create_project",
+    "mcp__plugin_supabase_supabase__pause_project",
+    "mcp__plugin_supabase_supabase__restore_project",
+    "mcp__plugin_supabase_supabase__confirm_cost",
+    "mcp__plugin_supabase_supabase__create_branch",
+    "mcp__plugin_supabase_supabase__delete_branch",
+    "mcp__plugin_supabase_supabase__merge_branch",
+    "mcp__plugin_supabase_supabase__reset_branch",
+    "mcp__plugin_supabase_supabase__rebase_branch",
+    "mcp__plugin_supabase_supabase__update_storage_config",
+    "Bash(supabase db push:*)", "Bash(supabase db reset:*)", "Bash(supabase functions deploy:*)", "Bash(supabase secrets set:*)",
+    "Bash(npx supabase db push:*)", "Bash(npx supabase db reset:*)", "Bash(npx supabase functions deploy:*)", "Bash(npx supabase secrets set:*)"
+  ],
+  "limits": {
+    "en": [
+      "Do not modify existing migrations in `supabase/migrations/`; a schema change is a new migration, reviewed line by line. Do not relax RLS to make a test pass.",
+      "Do not run anything against the real Supabase project."
+    ],
+    "es": [
+      "No modificar migraciones existentes en `supabase/migrations/`; un cambio de esquema es una migración nueva y Claude la revisa línea por línea. No relajar RLS para que pase un test.",
+      "No ejecutar nada contra el proyecto real de Supabase."
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "project-bootstrap",
+  "owner": {"name": "Ivan Delgado", "url": "https://github.com/ivand890"},
+  "plugins": [
+    {
+      "name": "project-bootstrap",
+      "source": "./",
+      "description": "Prepare any repository for AI-assisted work with Claude Code, and optionally with Codex through T3 Code."
+    }
+  ]
+}

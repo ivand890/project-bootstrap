@@ -1,0 +1,24 @@
+{
+  "id": "stripe",
+  "plugin": "stripe@claude-plugins-official",
+  "install": "auto",
+  "detect": {"npm": "^stripe$|^@stripe/", "pkg": ["stripe", "stripe-go", "stripe-java", "stripe-php", "stripe-ruby"]},
+  "ask": [
+    "mcp__plugin_stripe_stripe__create_customer",
+    "mcp__plugin_stripe_stripe__create_product",
+    "mcp__plugin_stripe_stripe__create_price",
+    "mcp__plugin_stripe_stripe__create_payment_link",
+    "mcp__plugin_stripe_stripe__create_invoice",
+    "mcp__plugin_stripe_stripe__create_invoice_item",
+    "mcp__plugin_stripe_stripe__finalize_invoice",
+    "mcp__plugin_stripe_stripe__create_refund",
+    "mcp__plugin_stripe_stripe__create_coupon",
+    "mcp__plugin_stripe_stripe__cancel_subscription",
+    "mcp__plugin_stripe_stripe__update_subscription",
+    "mcp__plugin_stripe_stripe__update_dispute"
+  ],
+  "limits": {
+    "en": ["Do not run anything against real Stripe (not even with the user's test keys); use mocks or fixtures."],
+    "es": ["No ejecutar nada contra Stripe real (ni con llaves de test del usuario); usar mocks o fixtures."]
+  }
+}

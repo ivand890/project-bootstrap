@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# SessionStart hook and on-demand check: reports what this machine is missing for an
+# initialized project. Read-only, no network, silent when nothing is missing or the
+# project was never initialized. Always exits 0.
+set -uo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$0")/lib.sh"
+
+command -v jq >/dev/null || exit 0
+DIR="$(project_root "${1:-${CLAUDE_PROJECT_DIR:-$PWD}}")" || exit 0
+orchestrated=0
+if grep -qF "$ORCH_BEGIN" "$DIR/CLAUDE.md" 2>/dev/null; then orchestrated=1
+elif ! grep -qF "$BASE_BEGIN" "$DIR/CLAUDE.md" 2>/dev/null; then exit 0
+fi
+
+missing=()
+need_tool() { command -v "$1" >/dev/null || missing+=("tool $1"); }
+need_tool git
+while read -r rel eco; do
+  [ -n "${rel:-}" ] || continue
+  tool="$(eco_tool "$DIR/$rel" "$eco")"
+  [ -z "$tool" ] || need_tool "$tool"
+done < <(project_ecosystems "$DIR")
+
+# Tools the stack does not reveal. The file comes from the repo and this output reaches the
+# agent's context, so anything that is not a plain executable name is ignored.
+while IFS= read -r tool; do
+  case "$tool" in
+    ''|*[!A-Za-z0-9._+-]*) ;;
+    *) need_tool "$tool" ;;
+  esac
+done < <(jq -r '(.tools // [])[] | strings' "$DIR/.claude/init-project.json" "$DIR/.claude/init-proyecto.json" 2>/dev/null)
+
+INSTALLED="$HOME/.claude/plugins/installed_plugins.json"
+while IFS= read -r id; do
+  case "$id" in
+    ''|*[!A-Za-z0-9._@-]*) continue ;;
+  esac
+  jq -e --arg k "$id" --arg d "$DIR" \
+    '(.plugins[$k] // []) | map(select(.scope == "user" or .projectPath == $d)) | length > 0' \
+    "$INSTALLED" >/dev/null 2>&1 || missing+=("plugin $id")
+done < <(jq -r '(.enabledPlugins // {}) | to_entries[] | select(.value == true) | .key' "$DIR/.claude/settings.json" 2>/dev/null)
+
+if [ -f "$DIR/package.json" ] && [ ! -d "$DIR/node_modules" ]; then missing+=("project dependencies not installed"); fi
+if [ "$orchestrated" = 1 ]; then
+  grep -qF "\"$DIR\"]" "$CODEX_CFG" 2>/dev/null || grep -qF "'$DIR']" "$CODEX_CFG" 2>/dev/null || missing+=("Codex trust")
+fi
+grep -qxF "$DIR" "$READY_FILE" 2>/dev/null || grep -qxF "$DIR" "$LEGACY_READY_FILE" 2>/dev/null || missing+=("project registration on this machine")
+
+[ ${#missing[@]} -eq 0 ] && exit 0
+printf '[init-project] This machine is not ready for %s yet. Missing:\n' "$(basename "$DIR")"
+printf -- '- %s\n' "${missing[@]}"
+echo 'If you are the main thread: tell the user and offer to run the init-project skill. If you are a delegated agent: ignore this notice.'
+exit 0

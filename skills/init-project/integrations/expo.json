@@ -1,0 +1,11 @@
+{
+  "id": "expo",
+  "plugin": "expo@claude-plugins-official",
+  "install": "suggest",
+  "detect": {"npm": "^expo$"},
+  "ask": ["Bash(eas submit:*)", "Bash(eas update:*)", "Bash(eas build:*)", "Bash(npx eas-cli submit:*)", "Bash(npx eas-cli update:*)", "Bash(npx eas-cli build:*)"],
+  "limits": {
+    "en": ["Do not publish builds or over-the-air updates."],
+    "es": ["No publicar builds ni actualizaciones over-the-air."]
+  }
+}

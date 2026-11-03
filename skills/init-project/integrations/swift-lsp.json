@@ -1,0 +1,1 @@
+{"id": "swift-lsp", "plugin": "swift-lsp@claude-plugins-official", "install": "suggest", "detect": {"files": ["Package.swift"]}}

@@ -1,0 +1,83 @@
+---
+name: delegate-codex
+description: Protocol for delegating implementation to Codex from a Claude thread in T3 Code with delegate_task, including parallel work in isolated worktrees. Use whenever code must be implemented in a project whose CLAUDE.md contains a "Claude → Codex orchestration" or "Orquestación Claude → Codex" section, or when the user asks to delegate, send work to Codex or parallelize tasks.
+---
+
+# Delegate to Codex with T3
+
+Never use the `codex:codex-rescue` subagent or launch Codex from Bash: it dies when T3 closes the Claude session. The task must be a T3 child (`delegate_task`), which survives the close and wakes this thread when it finishes.
+
+## 1. Pick the target (once per session)
+
+`orchestrator_capabilities` → provider `providerInstanceId: "codex"`. Model: the first in its list (the most recent). T3 defaults to `reasoningEffort: low`, so always pass it:
+
+| Task | `reasoningEffort` |
+|---|---|
+| Mechanical: renames, copy, simple tests, config | `medium` |
+| Normal (default) | `high` |
+| Security, auth, RLS, money, tax, migrations, concurrency | `xhigh` |
+
+## 2. Pick the isolation
+
+- **`shared`** (default): Codex works in the thread's checkout and sees uncommitted changes. One `shared` task at a time.
+- **`worktree`**: its own checkout from the current local commit; T3 runs the project's `install` script first. Use it to **parallelize** independent tasks (disjoint files), up to 3 at a time. The parent's uncommitted changes are **not** copied: if the task depends on them, use `shared`.
+
+Do not mix a `shared` task with worktrees touching the same files.
+
+## 3. Call
+
+```json
+{
+  "task": "<brief>",
+  "title": "Codex: <what it does, 3-6 words>",
+  "target": {"providerInstanceId": "codex", "model": "<model>", "options": [{"id": "reasoningEffort", "value": "high"}]},
+  "mode": "async",
+  "role": "implementation",
+  "isolation": "shared",
+  "clientRequestId": "<slug>-r<N>-<YYYYMMDD>"
+}
+```
+
+`clientRequestId`: different per round (`r1`, `r2`...), stable when retrying the same call. Keep each `taskId` with its slug and round. Do not pass `runtimeMode`.
+
+After delegating, **end the turn**. No polling or Bash watchers: T3 wakes you with the result.
+
+## 4. Brief template
+
+Codex does not see the conversation. The brief must stand on its own:
+
+```
+You are the implementation agent. Repo: <path>. Branch: <branch>. Working tree: <summary of git status --short>.
+
+Goal: <what and why, 1-3 sentences>.
+Context: <relevant files, functions, business rules>.
+You may touch: <paths>. Do not touch: <paths>.
+Acceptance criteria:
+- <checkable 1>
+- <checkable 2>
+Verification (run it and report the output): <the project's test/typecheck/lint commands>.
+Limits: <the applicable "Limits for Codex" from CLAUDE.md>.
+Do not push or open PRs.
+```
+
+Only with `isolation: "worktree"`, add:
+
+```
+When done, commit on this worktree's branch (no push) and end your reply with:
+WORKTREE=<pwd>  BRANCH=<git rev-parse --abbrev-ref HEAD>  COMMIT=<git rev-parse HEAD>
+```
+
+## 5. On waking
+
+1. `task_status(taskId)` → `summary`. If `workState` is not `result_available`, keep waiting (end the turn).
+2. **Worktree:** bring the work to the main checkout without committing: `git merge --squash <BRANCH>` (or `git cherry-pick --no-commit <COMMIT>`). If parallel tasks conflict, resolve it yourself or start a `shared` round to resolve it.
+3. **Verify yourself:** run the verification commands and read the full diff against the acceptance criteria and limits. Never accept Codex's "tests pass".
+4. If it fails: a new round (`r<N+1>`) with the original brief + the exact error + what is missing. After 3 failed rounds of the same task, stop and report.
+
+## 6. Stuck tasks
+
+If the thread wakes for another reason and tasks are open, check them with `task_status`. If one shows no progress for 15 minutes (confirm with `t3_thread_read` on the `childThreadId`, `view: "activity"`), `task_cancel` it and start a new round asking to continue from the current diff (in `shared`, what was written stays in the working tree; in `worktree`, name the branch).
+
+## 7. PRs
+
+If the user asks for a PR: create it yourself after verifying, and register each PR with `link_pull_request`.

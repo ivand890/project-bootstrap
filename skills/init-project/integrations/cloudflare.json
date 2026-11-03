@@ -1,0 +1,11 @@
+{
+  "id": "cloudflare",
+  "plugin": "cloudflare@claude-plugins-official",
+  "install": "suggest",
+  "detect": {"npm": "^wrangler$", "files": ["wrangler.toml", "wrangler.json", "wrangler.jsonc"]},
+  "ask": ["Bash(wrangler deploy:*)", "Bash(wrangler secret:*)", "Bash(wrangler delete:*)", "Bash(npx wrangler deploy:*)", "Bash(npx wrangler secret:*)", "Bash(npx wrangler delete:*)"],
+  "limits": {
+    "en": ["Do not deploy Workers or change their secrets."],
+    "es": ["No desplegar Workers ni cambiar sus secretos."]
+  }
+}

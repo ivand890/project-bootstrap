@@ -1,0 +1,11 @@
+{
+  "id": "firebase",
+  "plugin": "firebase@claude-plugins-official",
+  "install": "suggest",
+  "detect": {"npm": "^firebase(-admin|-tools)?$", "pkg": ["firebase-admin", "firebase_core"], "files": ["firebase.json"]},
+  "ask": ["Bash(firebase deploy:*)", "Bash(npx firebase deploy:*)"],
+  "limits": {
+    "en": ["Do not deploy to Firebase or modify real project data."],
+    "es": ["No desplegar a Firebase ni modificar datos del proyecto real."]
+  }
+}

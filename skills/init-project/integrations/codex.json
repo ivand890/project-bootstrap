@@ -1,0 +1,8 @@
+{
+  "id": "codex",
+  "plugin": "codex@openai-codex",
+  "install": "auto",
+  "profile": "orchestrated",
+  "detect": {"always": true},
+  "marketplace": {"openai-codex": {"source": {"source": "github", "repo": "openai/codex-plugin-cc"}}}
+}

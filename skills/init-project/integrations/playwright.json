@@ -1,0 +1,6 @@
+{
+  "id": "playwright",
+  "plugin": "playwright@claude-plugins-official",
+  "install": "auto",
+  "detect": {"npm": "^(next|react|vue|svelte|astro|vite|@playwright/test)$", "pkg": ["playwright", "pytest-playwright"]}
+}

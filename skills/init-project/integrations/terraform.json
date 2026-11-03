@@ -1,0 +1,11 @@
+{
+  "id": "terraform",
+  "plugin": "terraform@claude-plugins-official",
+  "install": "suggest",
+  "detect": {"files": ["*.tf"]},
+  "ask": ["Bash(terraform apply:*)", "Bash(terraform destroy:*)", "Bash(terraform import:*)", "Bash(terraform state:*)", "Bash(tofu apply:*)", "Bash(tofu destroy:*)"],
+  "limits": {
+    "en": ["Do not apply or destroy infrastructure; `plan` is the most an agent runs."],
+    "es": ["No aplicar ni destruir infraestructura; `plan` es lo máximo que corre un agente."]
+  }
+}

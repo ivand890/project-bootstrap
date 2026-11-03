@@ -1,0 +1,16 @@
+{
+  "id": "convex",
+  "plugin": "convex@claude-plugins-official",
+  "install": "auto",
+  "detect": {"npm": "^convex$"},
+  "ask": [
+    "Bash(npx convex deploy:*)", "Bash(pnpm convex deploy:*)", "Bash(pnpm exec convex deploy:*)", "Bash(bunx convex deploy:*)", "Bash(yarn convex deploy:*)",
+    "Bash(npx convex env set:*)", "Bash(npx convex env remove:*)", "Bash(npx convex import:*)", "Bash(npx convex run:*)",
+    "Bash(bunx convex env set:*)", "Bash(bunx convex env remove:*)", "Bash(bunx convex import:*)", "Bash(bunx convex run:*)",
+    "mcp__plugin_convex_convex__run", "mcp__plugin_convex_convex__envSet", "mcp__plugin_convex_convex__envRemove"
+  ],
+  "limits": {
+    "en": ["Do not deploy Convex, run `convex run`/`env set` or import data."],
+    "es": ["No desplegar Convex, no correr `convex run`/`env set` ni importar datos."]
+  }
+}

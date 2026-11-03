@@ -1,0 +1,11 @@
+{
+  "id": "prisma",
+  "plugin": "prisma@claude-plugins-official",
+  "install": "suggest",
+  "detect": {"npm": "^(prisma|@prisma/client)$", "files": ["prisma/schema.prisma"]},
+  "ask": ["Bash(npx prisma migrate deploy:*)", "Bash(npx prisma migrate reset:*)", "Bash(npx prisma db push:*)", "Bash(pnpm prisma migrate deploy:*)", "Bash(pnpm prisma migrate reset:*)", "Bash(pnpm prisma db push:*)", "Bash(bunx prisma migrate deploy:*)", "Bash(bunx prisma migrate reset:*)", "Bash(bunx prisma db push:*)"],
+  "limits": {
+    "en": ["Do not edit applied migrations or run `migrate deploy`, `migrate reset` or `db push` against a shared database."],
+    "es": ["No editar migraciones aplicadas ni correr `migrate deploy`, `migrate reset` o `db push` contra una base compartida."]
+  }
+}

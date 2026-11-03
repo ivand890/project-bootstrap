@@ -1,0 +1,109 @@
+# project-bootstrap
+
+[Español](README.es.md)
+
+Prepare any repository for AI-assisted work in one command. `project-bootstrap` is a [Claude Code](https://code.claude.com) plugin that detects your stack and sets up plugins, safe permissions, agent guardrails and project scripts. Everything it does is idempotent, and it shows you a plan before changing anything.
+
+```
+> /init-project
+
+| Profile     | base                                             |
+| Plugins     | stripe, playwright                               |
+| Permissions | deny reading .env*; ask before real Stripe calls |
+| CLAUDE.md   | guardrails block added, your content kept        |
+| Scripts     | install, dev, test, typecheck, lint, build       |
+```
+
+## Install
+
+Requires Claude Code, `bash`, `git` and [`jq`](https://jqlang.org). Works on macOS, Linux and WSL.
+
+```bash
+claude plugin marketplace add ivand890/project-bootstrap
+claude plugin install project-bootstrap@project-bootstrap
+```
+
+Then run `/project-bootstrap:init-project` inside a project, or ask Claude to "set up this project for agents".
+
+Prefer plain skills? `git clone` this repo and run `./install.sh` (add `--link` to follow `git pull`). This route does not include the SessionStart check.
+
+## What it does
+
+| Step | Result |
+|---|---|
+| **Detects the stack** | Reads manifests at the root and in monorepo folders, for every ecosystem below |
+| **Installs plugins** | Project scope. Common services are automatic; language servers and the rest are suggested |
+| **Writes permissions** | Merged into `.claude/settings.json`: denies `.env*`, asks before deploys, migrations and billing actions |
+| **Adds guardrails** | A managed block in `CLAUDE.md`, written through symlinks, your content untouched |
+| **Generates scripts** | Install, dev, test, typecheck, lint and build commands, for you or for T3 Code |
+
+### Profiles
+
+- **`base`**: everything above. For any Claude Code user.
+- **`orchestrated`**: adds the workflow where Claude plans and verifies while Codex implements, through [T3 Code](https://t3.codes). It also marks the project as trusted in Codex, registers it in T3 and uses the bundled `delegate-codex` skill.
+
+The profile is chosen automatically: `orchestrated` when T3 and Codex are on the machine, otherwise `base`. Force it with `--profile`.
+
+### Supported stacks
+
+| Ecosystem | Detected through | Install command |
+|---|---|---|
+| JavaScript / TypeScript | `package.json`, `packageManager`, lockfiles | npm, pnpm, Yarn (classic and modern), Bun |
+| Deno | `deno.json`, `deno.jsonc` | `deno install` |
+| Python | `pyproject.toml`, `requirements.txt`, `Pipfile`, `setup.py` | uv, Poetry, PDM, Pipenv, pip + venv |
+| Rust | `Cargo.toml` | `cargo fetch` |
+| Go | `go.mod` | `go mod download` |
+| Ruby | `Gemfile` | `bundle install` |
+| PHP | `composer.json` | `composer install` |
+| Java / Kotlin | `gradlew`, `build.gradle(.kts)`, `pom.xml` | Gradle, Maven |
+| .NET | `*.sln`, `*.csproj`, `*.fsproj` | `dotnet restore` |
+| Swift | `Package.swift` | `swift package resolve` |
+| Elixir | `mix.exs` | `mix deps.get` |
+| Dart / Flutter | `pubspec.yaml` | `dart pub get`, `flutter pub get` |
+| Anything else | `Makefile`, `justfile` | `setup`, `bootstrap` or `deps` targets |
+
+Integrations:
+- **Automatic:** Supabase, Stripe, Vercel, Convex, Playwright.
+- **Suggested:** Terraform, Cloudflare, Firebase, Prisma, Expo, Sentry and language servers. Their permissions and limits apply on detection; the plugin installs with `--with <id>`.
+
+## Options
+
+| Option | Effect |
+|---|---|
+| `--with a,b` / `--without a,b` | Add or skip integrations. `--with` also takes any plugin id (`name@marketplace`) |
+| `--profile auto\|orchestrated\|base` | Choose the profile |
+| `--lang en\|es` | Language of the `CLAUDE.md` block. Default: the existing block, then config, then your locale |
+| `--no-trust` | Do not touch Codex trust |
+| `--dry-run` | Show the plan and write nothing |
+| `--force` | Replace a block you edited by hand |
+| `--yes` | Skip the confirmation |
+| `--update` | Update already initialized projects |
+
+Optional config in `~/.config/init-project/config.json`:
+
+```json
+{"lang": "en", "assumeYes": false, "autoUpdate": false}
+```
+
+`autoUpdate` updates every initialized project each time the skill loads. It is off by default because it edits other repositories, though it never commits and it postpones repositories on a working branch.
+
+Tools the stack does not reveal can be declared per project in `.claude/init-project.json`:
+
+```json
+{"tools": ["ffmpeg"]}
+```
+
+## Undo
+
+1. Delete the block between the `BEGIN` and `END` markers in `CLAUDE.md`.
+2. Remove the unwanted entries from `.claude/settings.json`, or restore it with git.
+3. With the `orchestrated` profile, delete the project's section from `~/.codex/config.toml`, and `t3.json` if it was created.
+4. Delete the project's line from `~/.config/init-project/ready`.
+
+## Learn more
+
+[SECURITY.md](SECURITY.md) explains what it writes and its limits. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to add a stack or integration; most take one small file.
+
+## License
+
+[MIT](LICENSE)

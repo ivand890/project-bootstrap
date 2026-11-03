@@ -1,0 +1,1 @@
+{"id": "ruby-lsp", "plugin": "ruby-lsp@claude-plugins-official", "install": "suggest", "detect": {"files": ["Gemfile"]}}

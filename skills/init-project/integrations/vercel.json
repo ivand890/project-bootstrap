@@ -1,0 +1,14 @@
+{
+  "id": "vercel",
+  "plugin": "vercel@claude-plugins-official",
+  "install": "auto",
+  "detect": {"npm": "^@vercel/", "files": ["vercel.json", ".vercel"]},
+  "ask": [
+    "Bash(vercel deploy:*)", "Bash(vercel --prod:*)", "Bash(vercel promote:*)", "Bash(vercel env:*)", "Bash(vercel rm:*)",
+    "Bash(npx vercel deploy:*)", "Bash(npx vercel --prod:*)", "Bash(npx vercel promote:*)", "Bash(npx vercel env:*)", "Bash(npx vercel rm:*)"
+  ],
+  "limits": {
+    "en": ["Do not deploy or change environment variables on Vercel."],
+    "es": ["No desplegar ni cambiar variables de entorno en Vercel."]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "base",
+  "detect": {"always": true},
+  "deny": [
+    "Read(**/.env)", "Read(**/.env.local)", "Read(**/.env.*.local)", "Read(**/.env.production)",
+    "Edit(**/.env)", "Edit(**/.env.local)", "Edit(**/.env.*.local)", "Edit(**/.env.production)"
+  ]
+}
