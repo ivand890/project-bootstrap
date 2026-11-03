@@ -325,10 +325,7 @@ if [ "$PROFILE" = orchestrated ] && [ "$TRUST" = 1 ]; then
           if [ "$level" = none ]; then
             # The section exists without trust_level: fill it in rather than repeat the table,
             # which would make the file invalid TOML.
-            DQ="$(codex_section_dq "$DIR")" SQ="[projects.'$DIR']" awk '
-              { print; t = $0; sub(/^[[:space:]]+/, "", t); sub(/[[:space:]]+$/, "", t) }
-              !done && (t == ENVIRON["DQ"] || t == ENVIRON["SQ"]) { print "trust_level = \"trusted\""; done = 1 }
-            ' "$CODEX_CFG" | atomic_write "$CODEX_CFG"
+            codex_fill_trust "$DIR" | atomic_write "$CODEX_CFG"
           else
             printf '\n%s\ntrust_level = "trusted"\n' "$(codex_section_dq "$DIR")" >> "$CODEX_CFG"
           fi

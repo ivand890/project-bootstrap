@@ -192,6 +192,15 @@ check "explicit untrusted is kept and reported" 'grep -q "STATUS:kept:codex_trus
 d="$(new nolevel)"; printf '\n[projects."%s"]\n' "$d" >> "$HOME/.codex/config.toml"
 bash "$S/setup.sh" "$d" --no-install >/dev/null
 check "section without trust_level is filled in, not repeated" '[ "$(grep -cF "[projects.\"$d\"]" "$HOME/.codex/config.toml")" = 1 ] && grep -A1 -F "[projects.\"$d\"]" "$HOME/.codex/config.toml" | grep -q "trust_level = \"trusted\""'
+d="$(new sq-untrusted)"; printf "\n[projects.\"%s\"]\ntrust_level = 'untrusted'\n" "$d" >> "$HOME/.codex/config.toml"
+out="$(bash "$S/setup.sh" "$d" --no-install)"
+check "literal-string untrusted is kept" 'grep -q "STATUS:kept:codex_trust untrusted" <<< "$out" && [ "$(grep -A2 -F "[projects.\"$d\"]" "$HOME/.codex/config.toml" | grep -c trust_level)" = 1 ]' "$out"
+d="$(new hdr-comment)"; printf '\n[projects."%s"] # added by hand\ntrust_level = "trusted"\n' "$d" >> "$HOME/.codex/config.toml"
+out="$(bash "$S/setup.sh" "$d" --no-install)"
+check "section header with a comment is found" 'grep -q "already trusts" <<< "$out" && [ "$(grep -cF "[projects.\"$d\"]" "$HOME/.codex/config.toml")" = 1 ]' "$out"
+d="$(new hdr-comment-nolevel)"; printf '\n[projects."%s"]   # mine\nmodel = "x"\n' "$d" >> "$HOME/.codex/config.toml"
+bash "$S/setup.sh" "$d" --no-install >/dev/null
+check "commented section without trust_level is filled in" '[ "$(grep -cF "[projects.\"$d\"]" "$HOME/.codex/config.toml")" = 1 ] && grep -A1 -F "[projects.\"$d\"]" "$HOME/.codex/config.toml" | grep -q "trust_level = \"trusted\""'
 if command -v python3 >/dev/null && python3 -c "import tomllib" 2>/dev/null; then
   check "Codex config stays valid TOML" 'python3 -I -c "import sys, tomllib; tomllib.load(open(sys.argv[1], \"rb\"))" "$HOME/.codex/config.toml"'
 fi
@@ -276,6 +285,7 @@ expect nonmemberdev 'echo "{}" > package.json; mkdir -p apps/web; echo "{\"scrip
 expect cargows 'printf "[workspace]\nmembers = [\n  \"crates/*\",\n  \"apps/cli\",\n]\n" > Cargo.toml; mkdir -p apps/cli apps/other; touch apps/cli/Cargo.toml apps/other/Cargo.toml' install "cargo fetch && (cd apps/other && cargo fetch)"
 expect gowork 'touch go.mod; printf "go 1.22\n\nuse (\n\t.\n\t./services/api // main API\n)\n" > go.work; mkdir -p services/api services/jobs; touch services/api/go.mod services/jobs/go.mod' install "go mod download && (cd services/jobs && go mod download)"
 expect uvws 'printf "[tool.uv.workspace]\nmembers = [\"packages/*\"]\n" > pyproject.toml; touch uv.lock; mkdir -p packages/a; touch packages/a/pyproject.toml' install "uv sync --frozen"
+expect uvwsliteral "printf \"[tool.uv.workspace]\\nmembers = ['packages/*']\\n\" > pyproject.toml; touch uv.lock; mkdir -p packages/a; touch packages/a/pyproject.toml" install "uv sync --frozen"
 expect gradlemods 'touch gradlew; mkdir -p app; touch app/build.gradle.kts' install "./gradlew --quiet dependencies"
 expect samples 'mkdir -p examples/a; touch examples/go.mod' install ""
 expect none ':' install ""

@@ -93,7 +93,7 @@ toml_list() { # file section key
     /^[[:space:]]*\[/ { h = $0; gsub(/[[:space:]]/, "", h); insec = (h == "[" sec "]"); next }
     insec && !buf && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") { buf = " " }
     buf { buf = buf $0 "\n"; if (index($0, "]")) { print buf; exit } }
-  ' "$1" | grep -oE '"[^"]*"' | tr -d '"' || true
+  ' "$1" | grep -oE "\"[^\"]*\"|'[^']*'" | tr -d "\"'" || true
 }
 
 # Items of a top-level YAML block list (`key:` followed by `- item` lines).
@@ -217,14 +217,35 @@ eco_tool() { # dir ecosystem
 # Codex keys projects by path: [projects."<escaped>"] or the literal [projects.'<path>'].
 codex_section_dq() { printf '[projects."%s"]' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"; }
 
+# awk helpers for Codex's config, given DQ and SQ (both forms of the section header) in
+# the environment. is_project() matches a trimmed line against both forms, also with a
+# trailing comment such as `[projects."x"] # note`.
+CODEX_AWK='
+  function trim(t) { sub(/^[[:space:]]+/, "", t); sub(/[[:space:]]+$/, "", t); return t }
+  function is_project(t) {
+    return t == ENVIRON["DQ"] || t == ENVIRON["SQ"] ||
+      (index(t, ENVIRON["DQ"]) == 1 && substr(t, length(ENVIRON["DQ"]) + 1) ~ /^[[:space:]]*#/) ||
+      (index(t, ENVIRON["SQ"]) == 1 && substr(t, length(ENVIRON["SQ"]) + 1) ~ /^[[:space:]]*#/)
+  }'
+
 # Prints the trust_level of the project's section in Codex's config: "none" when the
-# section has no trust_level, nothing when there is no section.
+# section has no trust_level, nothing when there is no section. Basic ("x") and literal
+# ('x') strings both count.
 codex_trust_level() { # dir
   [ -f "$CODEX_CFG" ] || return 0
-  DQ="$(codex_section_dq "$1")" SQ="[projects.'$1']" awk '
-    { t = $0; sub(/^[[:space:]]+/, "", t); sub(/[[:space:]]+$/, "", t) }
-    t ~ /^\[/ { if (found) exit; if (t == ENVIRON["DQ"] || t == ENVIRON["SQ"]) { found = 1; level = "none" }; next }
-    found && t ~ /^trust_level[[:space:]]*=/ && match(t, /"[^"]*"/) { level = substr(t, RSTART + 1, RLENGTH - 2) }
+  DQ="$(codex_section_dq "$1")" SQ="[projects.'$1']" awk -v q="'" "$CODEX_AWK"'
+    { t = trim($0) }
+    t ~ /^\[/ { if (found) exit; if (is_project(t)) { found = 1; level = "none" }; next }
+    found && t ~ /^trust_level[[:space:]]*=/ && match(t, "\"[^\"]*\"|" q "[^" q "]*" q) { level = substr(t, RSTART + 1, RLENGTH - 2) }
     END { if (found) print level }
+  ' "$CODEX_CFG"
+}
+
+# Prints Codex's config with trust_level = "trusted" added under the project's existing
+# section, for a section that has no trust_level.
+codex_fill_trust() { # dir
+  DQ="$(codex_section_dq "$1")" SQ="[projects.'$1']" awk "$CODEX_AWK"'
+    { print }
+    !done && is_project(trim($0)) { print "trust_level = \"trusted\""; done = 1 }
   ' "$CODEX_CFG"
 }
