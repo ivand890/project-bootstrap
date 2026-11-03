@@ -308,6 +308,8 @@ expect denojsonc 'printf "{\n  // members\n  \"workspace\": [\n    \"./packages/
 expect npmbraces 'echo "{\"workspaces\":[\"apps/{a,b}\",\"libs/x\"]}" > package.json; mkdir -p apps/a apps/b apps/c; for m in a b c; do echo "{}" > apps/$m/package.json; done' install "npm install && (cd apps/c && npm install)"
 expect pnpmflowcomment "echo '{}' > package.json; printf \"packages: [ # members\\n  'apps/*', # all apps\\n  'a#b'\\n]\\n\" > pnpm-workspace.yaml; touch pnpm-lock.yaml; mkdir -p apps/a; echo '{}' > apps/a/package.json" install "pnpm install --frozen-lockfile"
 expect pnpmflowbraces "echo '{}' > package.json; printf \"packages: ['apps/{a,b}', \\\"libs/*\\\"]\\n\" > pnpm-workspace.yaml; touch pnpm-lock.yaml; mkdir -p apps/a apps/b libs/x; for m in apps/a apps/b libs/x; do echo '{}' > \$m/package.json; done" install "pnpm install --frozen-lockfile"
+expect uvbrackets 'printf "[tool.uv.workspace]\nmembers = [\n  \"packages/[ab]\",\n  \"packages/c\",\n]\n" > pyproject.toml; touch uv.lock; mkdir -p packages/a packages/c; touch packages/a/pyproject.toml packages/c/pyproject.toml' install "uv sync --frozen"
+expect pnpmbrackets "echo '{}' > package.json; printf \"packages: [\\n  'apps/[ab]',\\n  'libs/*'\\n]\\n\" > pnpm-workspace.yaml; touch pnpm-lock.yaml; mkdir -p apps/a libs/x; echo '{}' > apps/a/package.json; echo '{}' > libs/x/package.json" install "pnpm install --frozen-lockfile"
 expect gradlemods 'touch gradlew; mkdir -p app; touch app/build.gradle.kts' install "./gradlew --quiet dependencies"
 expect samples 'mkdir -p examples/a; touch examples/go.mod' install ""
 expect none ':' install ""

@@ -104,10 +104,18 @@ toml_list() { # file section key
       }
       return out
     }
+    function closes(s,   i, c, inq) {
+      inq = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (inq != "") { if (c == inq) inq = "" } else if (c == "\"" || c == q) inq = c; else if (c == "]") return 1
+      }
+      return 0
+    }
     { $0 = uncomment($0) }
     !buf && /^[[:space:]]*\[/ { h = $0; gsub(/[[:space:]]/, "", h); insec = (h == "[" sec "]"); next }
     insec && !buf && $0 ~ ("^[[:space:]]*[\"" q "]?" key "[\"" q "]?[[:space:]]*=") { sub(/^[^=]*=/, ""); buf = " " }
-    buf { buf = buf $0 "\n"; if (index($0, "]")) { print buf; exit } }
+    buf { buf = buf $0 "\n"; if (closes($0)) { print buf; exit } }
   ' "$1" | grep -oE "\"[^\"]*\"|'[^']*'" | tr -d "\"'" || true
 }
 
@@ -169,11 +177,19 @@ yaml_list() { # file key
       }
       item(cur)
     }
+    function closes(s,   i, c, inq) {
+      inq = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (inq != "") { if (c == inq) inq = "" } else if (c == "\"" || c == q) inq = c; else if (c == "]") return 1
+      }
+      return 0
+    }
     { $0 = uncomment($0) }
-    inflow { buf = buf " " $0; if (index($0, "]")) { flow(buf); exit }; next }
+    inflow { buf = buf " " $0; if (closes($0)) { flow(buf); exit }; next }
     $0 ~ ("^" key ":[[:space:]]*\\[") {
       buf = $0; sub(/^[^[]*\[/, "", buf)
-      if (index(buf, "]")) { flow(buf); exit }
+      if (closes(buf)) { flow(buf); exit }
       inflow = 1; next
     }
     $0 ~ ("^" key ":[[:space:]]*$") { on = 1; next }
