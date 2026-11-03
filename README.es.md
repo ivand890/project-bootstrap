@@ -9,7 +9,7 @@ Prepara cualquier repositorio para trabajar con agentes de IA en un solo comando
 
 | Perfil    | base                                               |
 | Plugins   | stripe, playwright                                 |
-| Permisos  | niega leer .env*; pregunta antes de tocar Stripe   |
+| Permisos  | niega leer archivos .env; pregunta antes de tocar Stripe |
 | CLAUDE.md | bloque de límites agregado, tu contenido intacto   |
 | Scripts   | install, dev, test, typecheck, lint, build         |
 ```
@@ -31,9 +31,9 @@ Luego corre `/project-bootstrap:init-project` dentro de un proyecto, o pídele a
 
 | Paso | Resultado |
 |---|---|
-| **Detecta el stack** | Lee los manifiestos de la raíz y de las carpetas de monorepo, para todos los ecosistemas de abajo |
+| **Detecta el stack** | Lee los manifiestos de la raíz y de las carpetas de monorepo, para todos los ecosistemas de abajo. Un proyecto anidado tiene sus propios comandos salvo que la raíz lo declare como miembro de su workspace |
 | **Instala plugins** | A nivel de proyecto. Los servicios comunes son automáticos; los servidores de lenguaje y el resto se sugieren |
-| **Escribe permisos** | Se fusionan en `.claude/settings.json`: niega `.env*` y pregunta antes de despliegues, migraciones y acciones de cobro |
+| **Escribe permisos** | Se fusionan en `.claude/settings.json`: niega `.env`, `.env.local`, `.env.*.local` y los archivos de entorno habituales (`.env.development`, `.env.test`, `.env.staging`, `.env.production`, …) y pregunta antes de despliegues, migraciones y acciones de cobro |
 | **Agrega límites** | Un bloque gestionado en `CLAUDE.md`, escrito a través de symlinks, sin tocar tu contenido |
 | **Genera scripts** | Comandos de instalación, dev, tests, typecheck, lint y build, para ti o para T3 Code |
 
@@ -70,7 +70,7 @@ Integraciones:
 
 | Opción | Efecto |
 |---|---|
-| `--with a,b` / `--without a,b` | Agrega u omite integraciones. `--with` también acepta cualquier id de plugin (`nombre@marketplace`) |
+| `--with a,b` / `--without a,b` | Agrega u omite integraciones. `--with` también acepta cualquier id de plugin (`nombre@marketplace`). `--without` pone en `false` un plugin que una ejecución anterior habilitó; sus reglas de permisos se quedan |
 | `--profile auto\|orchestrated\|base` | Elige el perfil |
 | `--lang en\|es` | Idioma del bloque de `CLAUDE.md`. Por defecto: el del bloque existente, luego la configuración, luego tu locale |
 | `--no-trust` | No toca la confianza de Codex |

@@ -86,8 +86,187 @@ dir_ecosystems() { # dir
   return 0
 }
 
-# "<relative dir> <ecosystem>" lines. A manifest at the root covers its workspace, so the
-# same ecosystem in a subfolder is not listed again.
+# Strings of a TOML array: `key = [...]` inside `[section]`, on one line or several.
+# Comments outside strings are dropped first; the key may be quoted.
+toml_list() { # file section key
+  [ -f "$1" ] || return 0
+  awk -v sec="$2" -v key="$3" -v q="'" '
+    function uncomment(s,   i, c, out, inq) {
+      out = ""; inq = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (inq != "") {
+          if (c == "\\" && inq == "\"") { out = out c substr(s, i + 1, 1); i++; continue }
+          if (c == inq) inq = ""
+        } else if (c == "#") break
+        else if (c == "\"" || c == q) inq = c
+        out = out c
+      }
+      return out
+    }
+    function closes(s,   i, c, inq) {
+      inq = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (inq != "") { if (c == inq) inq = "" } else if (c == "\"" || c == q) inq = c; else if (c == "]") return 1
+      }
+      return 0
+    }
+    { $0 = uncomment($0) }
+    !buf && /^[[:space:]]*\[/ { h = $0; gsub(/[[:space:]]/, "", h); insec = (h == "[" sec "]"); next }
+    insec && !buf && $0 ~ ("^[[:space:]]*[\"" q "]?" key "[\"" q "]?[[:space:]]*=") { sub(/^[^=]*=/, ""); buf = " " }
+    buf { buf = buf $0 "\n"; if (closes($0)) { print buf; exit } }
+  ' "$1" | grep -oE "\"[^\"]*\"|'[^']*'" | tr -d "\"'" || true
+}
+
+# JSONC (deno.jsonc and friends) as plain JSON: drops // and /* */ comments outside
+# strings, then trailing commas.
+jsonc_to_json() { # file
+  awk '
+    { src = src $0 "\n" }
+    END {
+      n = length(src); i = 1; out = ""
+      while (i <= n) {
+        c = substr(src, i, 1); d = substr(src, i, 2)
+        if (instr) {
+          out = out c
+          if (c == "\\") { out = out substr(src, i + 1, 1); i += 2; continue }
+          if (c == "\"") instr = 0
+          i++; continue
+        }
+        if (d == "//") { while (i <= n && substr(src, i, 1) != "\n") i++; continue }
+        if (d == "/*") { j = index(substr(src, i + 2), "*/"); if (!j) break; i += j + 3; continue }
+        if (c == "\"") instr = 1
+        out = out c; i++
+      }
+      gsub(/,[[:space:]]*\]/, "]", out); gsub(/,[[:space:]]*}/, "}", out)
+      printf "%s", out
+    }' "$1"
+}
+
+# Items of a top-level YAML list, in block form (`key:` then `- item` lines) or flow
+# form (`key: [a, b]`, on one line or several). Comments outside quotes are dropped.
+yaml_list() { # file key
+  [ -f "$1" ] || return 0
+  awk -v key="$2" -v q="'" '
+    function uncomment(s,   i, c, out, inq) {
+      out = ""; inq = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (inq != "") { if (c == inq) inq = "" }
+        else if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[ \t]/)) break
+        else if (c == "\"" || c == q) inq = c
+        out = out c
+      }
+      return out
+    }
+    function item(s) {
+      sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s)
+      gsub("^[\"" q "]|[\"" q "]$", "", s); if (s != "") print s
+    }
+    function flow(s,   i, c, cur, inq) {
+      # Split at commas outside quotes, so a quoted glob such as apps/{a,b} stays one item.
+      cur = ""; inq = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (inq != "") { if (c == inq) inq = "" }
+        else if (c == "\"" || c == q) inq = c
+        else if (c == ",") { item(cur); cur = ""; continue }
+        else if (c == "]") break
+        cur = cur c
+      }
+      item(cur)
+    }
+    function closes(s,   i, c, inq) {
+      inq = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (inq != "") { if (c == inq) inq = "" } else if (c == "\"" || c == q) inq = c; else if (c == "]") return 1
+      }
+      return 0
+    }
+    { $0 = uncomment($0) }
+    inflow { buf = buf " " $0; if (closes($0)) { flow(buf); exit }; next }
+    $0 ~ ("^" key ":[[:space:]]*\\[") {
+      buf = $0; sub(/^[^[]*\[/, "", buf)
+      if (closes(buf)) { flow(buf); exit }
+      inflow = 1; next
+    }
+    $0 ~ ("^" key ":[[:space:]]*$") { on = 1; next }
+    on && /^[[:space:]]*-/ { s = $0; sub(/^[[:space:]]*-/, "", s); item(s); next }
+    on && /^[[:space:]]*$/ { next }
+    on { exit }
+  ' "$1"
+}
+
+# Globs of the members a root manifest declares as its workspace; "!glob" excludes.
+# Gradle, Maven and .NET builds include their modules from the root, so they cover all.
+workspace_globs() { # root ecosystem
+  local r="$1" f
+  case "$2" in
+    node)
+      jq -r '.workspaces | if type == "array" then .[] elif type == "object" then (.packages // [])[] else empty end' \
+        "$r/package.json" 2>/dev/null || true
+      yaml_list "$r/pnpm-workspace.yaml" packages ;;
+    deno)
+      for f in "$r/deno.json" "$r/deno.jsonc"; do
+        if [ -f "$f" ]; then jsonc_to_json "$f" | jq -r '(.workspace // []) | if type == "array" then .[] else (.members // [])[] end' 2>/dev/null || true; fi
+      done ;;
+    rust)
+      # Cargo will not build a crate under a workspace root unless it is a member, and
+      # path dependencies of members join implicitly. So every nested crate is covered
+      # except those the root excludes and those that are workspace roots themselves.
+      grep -qsE '^[[:space:]]*\[workspace\]' "$r/Cargo.toml" || return 0
+      echo '*'
+      toml_list "$r/Cargo.toml" workspace exclude | sed -e 's/^/!/' -e 'p' -e 's/$/\/*/'
+      while IFS= read -r f; do
+        if [ "$f" != . ] && grep -qsE '^[[:space:]]*\[workspace\]' "$r/$f/Cargo.toml"; then printf '!%s\n' "$f"; fi
+      done < <(project_dirs "$r") ;;
+    python)
+      toml_list "$r/pyproject.toml" tool.uv.workspace members
+      toml_list "$r/pyproject.toml" tool.uv.workspace exclude | sed 's/^/!/' ;;
+    go)
+      [ -f "$r/go.work" ] && awk '
+        { sub(/\/\/.*$/, "") }
+        /^use[[:space:]]*\(/ { on = 1; next }
+        on && /^[[:space:]]*\)/ { on = 0; next }
+        on { print; next }
+        /^use[[:space:]]/ { sub(/^use[[:space:]]+/, ""); print }
+      ' "$r/go.work" | tr -d ' \t"'
+      return 0 ;;
+    dart) yaml_list "$r/pubspec.yaml" workspace ;;
+    elixir) grep -oE 'apps_path:[[:space:]]*"[^"]+"' "$r/mix.exs" 2>/dev/null | sed -E 's/.*"([^"]+)"/\1\/*/' || true ;;
+    gradle|maven|dotnet) echo '*' ;;
+  esac
+}
+
+# Brace alternatives of a glob, one per line: apps/{a,b} -> apps/a, apps/b. Bash case
+# patterns do not expand braces, but npm, pnpm and Yarn workspace globs do.
+expand_braces() { # glob
+  local pre rest body post alt alts
+  case "$1" in *'{'*','*'}'*) ;; *) printf '%s\n' "$1"; return 0 ;; esac
+  pre="${1%%\{*}"; rest="${1#*\{}"; body="${rest%%\}*}"; post="${rest#*\}}"
+  IFS=',' read -r -a alts <<< "$body"
+  for alt in ${alts[@]+"${alts[@]}"}; do expand_braces "$pre$alt$post"; done
+}
+
+in_workspace() { # root ecosystem rel
+  local glob pat neg hit=1
+  while IFS= read -r glob; do
+    case "$glob" in '!'*) glob="${glob#!}"; neg=1 ;; *) neg=0 ;; esac
+    while IFS= read -r pat; do
+      pat="${pat#./}"; pat="${pat%/}"
+      [ -n "$pat" ] || continue
+      # shellcheck disable=SC2254 # $pat is a glob on purpose
+      case "$3" in $pat) if [ "$neg" = 1 ]; then return 1; fi; hit=0 ;; esac
+    done < <(expand_braces "$glob")
+  done < <(workspace_globs "$1" "$2")
+  return "$hit"
+}
+
+# "<relative dir> <ecosystem>" lines. A nested project is left out only when the root
+# manifest of the same ecosystem declares it as a workspace member: then the root's
+# commands cover it. Otherwise it gets its own commands.
 project_ecosystems() { # root
   local root="$1" rel eco root_ecos=""
   while IFS= read -r rel; do
@@ -96,7 +275,7 @@ project_ecosystems() { # root
       if [ "$rel" = "." ]; then
         root_ecos="$root_ecos $eco "
       else
-        case "$root_ecos" in *" $eco "*) continue ;; esac
+        case "$root_ecos" in *" $eco "*) if in_workspace "$root" "$eco" "$rel"; then continue; fi ;; esac
       fi
       printf '%s %s\n' "$rel" "$eco"
     done < <(dir_ecosystems "$root/$rel")
@@ -141,4 +320,53 @@ eco_tool() { # dir ecosystem
     elixir) echo mix ;;
     dart) if grep -qs 'sdk: *flutter' "$1/pubspec.yaml"; then echo flutter; else echo dart; fi ;;
   esac
+}
+
+# Codex keys projects by path: [projects."<escaped>"] or the literal [projects.'<path>'].
+codex_section_dq() { printf '[projects."%s"]' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"; }
+
+# Writing Codex's config is the one place where a parsing gap would corrupt a shared
+# file, so the reader errs towards "already set": any table header naming the quoted
+# path is the project's section, and any key spelled trust_level in it counts.
+# Needs PDQ ("<escaped path>") and PSQ ('<path>') in the environment.
+CODEX_AWK='
+  function trim(t) { sub(/^[[:space:]]+/, "", t); sub(/[[:space:]]+$/, "", t); return t }
+  function names_project(t) { return index(t, ENVIRON["PDQ"]) || index(t, ENVIRON["PSQ"]) }
+  function is_header(t) { return t ~ /^\[/ && t !~ /^\[\[/ && t ~ /projects/ }'
+
+codex_awk() { # dir program [file]
+  local dq
+  dq="$(codex_section_dq "$1")"; dq="${dq#\[projects.}"; dq="${dq%\]}"
+  PDQ="$dq" PSQ="'$1'" awk -v q="'" "$CODEX_AWK$2" "${3:-$CODEX_CFG}"
+}
+
+# Prints what Codex's config says about the project:
+#   (nothing)  the path is not in the file
+#   none       its section exists without a trust_level
+#   <level>    the trust_level value
+#   unknown    the path is there in a form this reader does not follow (dotted keys,
+#              inline tables, ...); callers must leave the file alone
+codex_trust_level() { # dir
+  [ -f "$CODEX_CFG" ] || return 0
+  codex_awk "$1" '
+    { t = trim($0) }
+    t ~ /^\[/ { if (found) exit; if (is_header(t) && names_project(t)) { found = 1; level = "none" } else if (names_project(t)) seen = 1; next }
+    found && t ~ ("^[\"" q "]?trust_level[\"" q "]?[[:space:]]*=") {
+      # Only a plain one-word string is understood; anything else (multi-line strings,
+      # escapes, ...) is "unknown", never mistaken for a missing value.
+      v = t; sub(/^[^=]*=[[:space:]]*/, "", v); level = "unknown"
+      if (match(v, "^(\"[A-Za-z_-]+\"|" q "[A-Za-z_-]+" q ")") && substr(v, RLENGTH + 1) ~ /^[[:space:]]*(#.*)?$/) level = substr(v, 2, RLENGTH - 2)
+    }
+    !found && names_project(t) { seen = 1 }
+    END { if (found) print (level == "" ? "unknown" : level); else if (seen) print "unknown" }
+  '
+}
+
+# Prints Codex's config with trust_level = "trusted" added under the project's section.
+# Only for a section codex_trust_level reported as "none".
+codex_fill_trust() { # dir
+  codex_awk "$1" '
+    { print }
+    !done && is_header(trim($0)) && names_project(trim($0)) { print "trust_level = \"trusted\""; done = 1 }
+  '
 }

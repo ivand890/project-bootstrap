@@ -43,7 +43,8 @@ done < <(jq -r '(.enabledPlugins // {}) | to_entries[] | select(.value == true) 
 
 if [ -f "$DIR/package.json" ] && [ ! -d "$DIR/node_modules" ]; then missing+=("project dependencies not installed"); fi
 if [ "$orchestrated" = 1 ]; then
-  grep -qF "\"$DIR\"]" "$CODEX_CFG" 2>/dev/null || grep -qF "'$DIR']" "$CODEX_CFG" 2>/dev/null || missing+=("Codex trust")
+  # Only what setup would fix: an explicit level, or a form setup leaves alone, is the user's.
+  case "$(codex_trust_level "$DIR")" in ""|none) missing+=("Codex trust") ;; esac
 fi
 grep -qxF "$DIR" "$READY_FILE" 2>/dev/null || grep -qxF "$DIR" "$LEGACY_READY_FILE" 2>/dev/null || missing+=("project registration on this machine")
 

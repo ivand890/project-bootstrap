@@ -9,7 +9,7 @@ Prepare any repository for AI-assisted work in one command. `project-bootstrap` 
 
 | Profile     | base                                             |
 | Plugins     | stripe, playwright                               |
-| Permissions | deny reading .env*; ask before real Stripe calls |
+| Permissions | deny reading .env files; ask before real Stripe calls |
 | CLAUDE.md   | guardrails block added, your content kept        |
 | Scripts     | install, dev, test, typecheck, lint, build       |
 ```
@@ -31,9 +31,9 @@ Prefer plain skills? `git clone` this repo and run `./install.sh` (add `--link` 
 
 | Step | Result |
 |---|---|
-| **Detects the stack** | Reads manifests at the root and in monorepo folders, for every ecosystem below |
+| **Detects the stack** | Reads manifests at the root and in monorepo folders, for every ecosystem below. A nested project gets its own commands unless the root declares it as a workspace member |
 | **Installs plugins** | Project scope. Common services are automatic; language servers and the rest are suggested |
-| **Writes permissions** | Merged into `.claude/settings.json`: denies `.env*`, asks before deploys, migrations and billing actions |
+| **Writes permissions** | Merged into `.claude/settings.json`: denies `.env`, `.env.local`, `.env.*.local` and the usual stage files (`.env.development`, `.env.test`, `.env.staging`, `.env.production`, …), asks before deploys, migrations and billing actions |
 | **Adds guardrails** | A managed block in `CLAUDE.md`, written through symlinks, your content untouched |
 | **Generates scripts** | Install, dev, test, typecheck, lint and build commands, for you or for T3 Code |
 
@@ -70,7 +70,7 @@ Integrations:
 
 | Option | Effect |
 |---|---|
-| `--with a,b` / `--without a,b` | Add or skip integrations. `--with` also takes any plugin id (`name@marketplace`) |
+| `--with a,b` / `--without a,b` | Add or skip integrations. `--with` also takes any plugin id (`name@marketplace`). `--without` sets a plugin enabled by an earlier run to `false`; its permission rules stay |
 | `--profile auto\|orchestrated\|base` | Choose the profile |
 | `--lang en\|es` | Language of the `CLAUDE.md` block. Default: the existing block, then config, then your locale |
 | `--no-trust` | Do not touch Codex trust |
