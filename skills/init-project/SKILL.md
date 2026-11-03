@@ -44,7 +44,7 @@ How to read `STATUS:`:
 - `unmarked`: an orchestration section exists without markers. Show the difference and offer to migrate it, keeping the project's own limits.
 - `failed:*`: name it in the report.
 - `hint:*`: mention the suggestion in the report; do not act on it.
-- `kept:codex_trust <level>`: the user set that trust level for the project in Codex. Report it; do not change it.
+- `kept:codex_trust <level>`: the user set that trust level for the project in Codex (`unknown`: in a form the script does not edit). Report it; do not change it.
 
 ## 3. Register in T3 (`orchestrated` profile with `t3-code` MCP tools only)
 

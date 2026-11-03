@@ -330,6 +330,9 @@ if [ "$PROFILE" = orchestrated ] && [ "$TRUST" = 1 ]; then
             printf '\n%s\ntrust_level = "trusted"\n' "$(codex_section_dq "$DIR")" >> "$CODEX_CFG"
           fi
         fi ;;
+      unknown)
+        say "  ! ~/.codex/config.toml names the project in a form this script does not edit; leaving it."
+        say "STATUS:kept:codex_trust unknown" ;;
       *)
         # An explicit choice by the user; do not override it.
         say "  ! Codex has the project as trust_level = \"$level\"; leaving it. Change it in ~/.codex/config.toml to trust it."

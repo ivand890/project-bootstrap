@@ -87,24 +87,36 @@ dir_ecosystems() { # dir
 }
 
 # Strings of a TOML array: `key = [...]` inside `[section]`, on one line or several.
+# A header may carry a trailing comment; the key may be quoted.
 toml_list() { # file section key
   [ -f "$1" ] || return 0
-  awk -v sec="$2" -v key="$3" '
-    /^[[:space:]]*\[/ { h = $0; gsub(/[[:space:]]/, "", h); insec = (h == "[" sec "]"); next }
-    insec && !buf && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") { buf = " " }
+  awk -v sec="$2" -v key="$3" -v q="'" '
+    !buf && /^[[:space:]]*\[/ { h = $0; sub(/#.*$/, "", h); gsub(/[[:space:]]/, "", h); insec = (h == "[" sec "]"); next }
+    insec && !buf && $0 ~ ("^[[:space:]]*[\"" q "]?" key "[\"" q "]?[[:space:]]*=") { sub(/^[^=]*=/, ""); buf = " " }
     buf { buf = buf $0 "\n"; if (index($0, "]")) { print buf; exit } }
   ' "$1" | grep -oE "\"[^\"]*\"|'[^']*'" | tr -d "\"'" || true
 }
 
-# Items of a top-level YAML block list (`key:` followed by `- item` lines).
+# Items of a top-level YAML list, in block form (`key:` then `- item` lines) or flow
+# form (`key: [a, b]`, on one line or several).
 yaml_list() { # file key
   [ -f "$1" ] || return 0
   awk -v key="$2" -v q="'" '
-    $0 ~ ("^" key ":[[:space:]]*$") { on = 1; next }
-    on && /^[[:space:]]*-/ {
-      s = $0; sub(/^[[:space:]]*-[[:space:]]*/, "", s); sub(/[[:space:]]+#.*$/, "", s)
-      gsub("^[\"" q "]|[\"" q "]$", "", s); print s; next
+    function item(s) {
+      sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s)
+      gsub("^[\"" q "]|[\"" q "]$", "", s); if (s != "") print s
     }
+    function flow(s,   n, i, parts) {
+      sub(/\].*$/, "", s); n = split(s, parts, ","); for (i = 1; i <= n; i++) item(parts[i])
+    }
+    inflow { buf = buf " " $0; if (index($0, "]")) { flow(buf); exit }; next }
+    $0 ~ ("^" key ":[[:space:]]*\\[") {
+      buf = $0; sub(/^[^[]*\[/, "", buf)
+      if (index(buf, "]")) { flow(buf); exit }
+      inflow = 1; next
+    }
+    $0 ~ ("^" key ":[[:space:]]*(#.*)?$") { on = 1; next }
+    on && /^[[:space:]]*-/ { s = $0; sub(/^[[:space:]]*-/, "", s); sub(/[[:space:]]+#.*$/, "", s); item(s); next }
     on && /^[[:space:]]*(#.*)?$/ { next }
     on { exit }
   ' "$1"
@@ -217,35 +229,46 @@ eco_tool() { # dir ecosystem
 # Codex keys projects by path: [projects."<escaped>"] or the literal [projects.'<path>'].
 codex_section_dq() { printf '[projects."%s"]' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"; }
 
-# awk helpers for Codex's config, given DQ and SQ (both forms of the section header) in
-# the environment. is_project() matches a trimmed line against both forms, also with a
-# trailing comment such as `[projects."x"] # note`.
+# Writing Codex's config is the one place where a parsing gap would corrupt a shared
+# file, so the reader errs towards "already set": any table header naming the quoted
+# path is the project's section, and any key spelled trust_level in it counts.
+# Needs PDQ ("<escaped path>") and PSQ ('<path>') in the environment.
 CODEX_AWK='
   function trim(t) { sub(/^[[:space:]]+/, "", t); sub(/[[:space:]]+$/, "", t); return t }
-  function is_project(t) {
-    return t == ENVIRON["DQ"] || t == ENVIRON["SQ"] ||
-      (index(t, ENVIRON["DQ"]) == 1 && substr(t, length(ENVIRON["DQ"]) + 1) ~ /^[[:space:]]*#/) ||
-      (index(t, ENVIRON["SQ"]) == 1 && substr(t, length(ENVIRON["SQ"]) + 1) ~ /^[[:space:]]*#/)
-  }'
+  function names_project(t) { return index(t, ENVIRON["PDQ"]) || index(t, ENVIRON["PSQ"]) }
+  function is_header(t) { return t ~ /^\[/ && t !~ /^\[\[/ && t ~ /projects/ }'
 
-# Prints the trust_level of the project's section in Codex's config: "none" when the
-# section has no trust_level, nothing when there is no section. Basic ("x") and literal
-# ('x') strings both count.
-codex_trust_level() { # dir
-  [ -f "$CODEX_CFG" ] || return 0
-  DQ="$(codex_section_dq "$1")" SQ="[projects.'$1']" awk -v q="'" "$CODEX_AWK"'
-    { t = trim($0) }
-    t ~ /^\[/ { if (found) exit; if (is_project(t)) { found = 1; level = "none" }; next }
-    found && t ~ /^trust_level[[:space:]]*=/ && match(t, "\"[^\"]*\"|" q "[^" q "]*" q) { level = substr(t, RSTART + 1, RLENGTH - 2) }
-    END { if (found) print level }
-  ' "$CODEX_CFG"
+codex_awk() { # dir program [file]
+  local dq
+  dq="$(codex_section_dq "$1")"; dq="${dq#\[projects.}"; dq="${dq%\]}"
+  PDQ="$dq" PSQ="'$1'" awk -v q="'" "$CODEX_AWK$2" "${3:-$CODEX_CFG}"
 }
 
-# Prints Codex's config with trust_level = "trusted" added under the project's existing
-# section, for a section that has no trust_level.
+# Prints what Codex's config says about the project:
+#   (nothing)  the path is not in the file
+#   none       its section exists without a trust_level
+#   <level>    the trust_level value
+#   unknown    the path is there in a form this reader does not follow (dotted keys,
+#              inline tables, ...); callers must leave the file alone
+codex_trust_level() { # dir
+  [ -f "$CODEX_CFG" ] || return 0
+  codex_awk "$1" '
+    { t = trim($0) }
+    t ~ /^\[/ { if (found) exit; if (is_header(t) && names_project(t)) { found = 1; level = "none" } else if (names_project(t)) seen = 1; next }
+    found && t ~ ("^[\"" q "]?trust_level[\"" q "]?[[:space:]]*=") {
+      v = t; sub(/^[^=]*=[[:space:]]*/, "", v)
+      if (match(v, "^(\"[^\"]*\"|" q "[^" q "]*" q ")")) level = substr(v, 2, RLENGTH - 2); else level = "unknown"
+    }
+    !found && names_project(t) { seen = 1 }
+    END { if (found) print level; else if (seen) print "unknown" }
+  '
+}
+
+# Prints Codex's config with trust_level = "trusted" added under the project's section.
+# Only for a section codex_trust_level reported as "none".
 codex_fill_trust() { # dir
-  DQ="$(codex_section_dq "$1")" SQ="[projects.'$1']" awk "$CODEX_AWK"'
+  codex_awk "$1" '
     { print }
-    !done && is_project(trim($0)) { print "trust_level = \"trusted\""; done = 1 }
-  ' "$CODEX_CFG"
+    !done && is_header(trim($0)) && names_project(trim($0)) { print "trust_level = \"trusted\""; done = 1 }
+  '
 }

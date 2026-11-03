@@ -201,6 +201,15 @@ check "section header with a comment is found" 'grep -q "already trusts" <<< "$o
 d="$(new hdr-comment-nolevel)"; printf '\n[projects."%s"]   # mine\nmodel = "x"\n' "$d" >> "$HOME/.codex/config.toml"
 bash "$S/setup.sh" "$d" --no-install >/dev/null
 check "commented section without trust_level is filled in" '[ "$(grep -cF "[projects.\"$d\"]" "$HOME/.codex/config.toml")" = 1 ] && grep -A1 -F "[projects.\"$d\"]" "$HOME/.codex/config.toml" | grep -q "trust_level = \"trusted\""'
+d="$(new quoted-key)"; printf '\n[projects."%s"]\n"trust_level" = "untrusted"\n' "$d" >> "$HOME/.codex/config.toml"
+out="$(bash "$S/setup.sh" "$d" --no-install)"
+check "quoted trust_level key is kept" 'grep -q "STATUS:kept:codex_trust untrusted" <<< "$out" && [ "$(grep -A2 -F "[projects.\"$d\"]" "$HOME/.codex/config.toml" | grep -c trust_level)" = 1 ]' "$out"
+d="$(new spaced-hdr)"; printf '\n[ projects . "%s" ]\ntrust_level = "trusted"\n' "$d" >> "$HOME/.codex/config.toml"
+out="$(bash "$S/setup.sh" "$d" --no-install)"
+check "header with inner spaces is found" 'grep -q "already trusts" <<< "$out" && [ "$(grep -cF "\"$d\"" "$HOME/.codex/config.toml")" = 1 ]' "$out"
+d="$(new dotted)"; printf '\n[projects]\n"%s".trust_level = "trusted"\n' "$d" >> "$HOME/.codex/config.toml"
+out="$(bash "$S/setup.sh" "$d" --no-install)"
+check "unfamiliar form is left alone" 'grep -q "STATUS:kept:codex_trust unknown" <<< "$out" && [ "$(grep -cF "\"$d\"" "$HOME/.codex/config.toml")" = 1 ]' "$out"
 if command -v python3 >/dev/null && python3 -c "import tomllib" 2>/dev/null; then
   check "Codex config stays valid TOML" 'python3 -I -c "import sys, tomllib; tomllib.load(open(sys.argv[1], \"rb\"))" "$HOME/.codex/config.toml"'
 fi
@@ -286,6 +295,9 @@ expect cargows 'printf "[workspace]\nmembers = [\n  \"crates/*\",\n  \"apps/cli\
 expect gowork 'touch go.mod; printf "go 1.22\n\nuse (\n\t.\n\t./services/api // main API\n)\n" > go.work; mkdir -p services/api services/jobs; touch services/api/go.mod services/jobs/go.mod' install "go mod download && (cd services/jobs && go mod download)"
 expect uvws 'printf "[tool.uv.workspace]\nmembers = [\"packages/*\"]\n" > pyproject.toml; touch uv.lock; mkdir -p packages/a; touch packages/a/pyproject.toml' install "uv sync --frozen"
 expect uvwsliteral "printf \"[tool.uv.workspace]\\nmembers = ['packages/*']\\n\" > pyproject.toml; touch uv.lock; mkdir -p packages/a; touch packages/a/pyproject.toml" install "uv sync --frozen"
+expect uvwscomment 'printf "[tool.uv.workspace] # shared env\n\"members\" = [\"packages/*\"]\n" > pyproject.toml; touch uv.lock; mkdir -p packages/a; touch packages/a/pyproject.toml' install "uv sync --frozen"
+expect pnpmflow "echo '{}' > package.json; printf \"packages: ['apps/*', \\\"!apps/legacy\\\"]\\n\" > pnpm-workspace.yaml; touch pnpm-lock.yaml; mkdir -p apps/a apps/legacy; echo '{}' > apps/a/package.json; echo '{}' > apps/legacy/package.json" install "pnpm install --frozen-lockfile && (cd apps/legacy && npm install)"
+expect pnpmflowml "echo '{}' > package.json; printf \"packages: [\\n  'apps/*',\\n]\\n\" > pnpm-workspace.yaml; touch pnpm-lock.yaml; mkdir -p apps/a; echo '{}' > apps/a/package.json" install "pnpm install --frozen-lockfile"
 expect gradlemods 'touch gradlew; mkdir -p app; touch app/build.gradle.kts' install "./gradlew --quiet dependencies"
 expect samples 'mkdir -p examples/a; touch examples/go.mod' install ""
 expect none ':' install ""
