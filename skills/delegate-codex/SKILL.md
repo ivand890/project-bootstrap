@@ -83,7 +83,7 @@ Each finding gives file:line, reproducible evidence, and the smallest correction
 
 ## 5. On waking
 
-1. `task_status(taskId)` → `summary`. If `workState` is not `result_available`, keep waiting (end the turn).
+1. `task_status(taskId)` → `summary`. If `workState` is not `result_available`, keep waiting (end the turn). A review result skips steps 2–6 (it is read-only, so its diff is empty): go to step 7.
 2. **Worktree:** bring the work to the main checkout without committing: `git merge --squash <BRANCH>` (or `git cherry-pick --no-commit <COMMIT>`). If parallel tasks conflict, resolve it yourself or start a `shared` round to resolve it.
 3. **Empty delivery is a failure.** If the diff (or the worktree commit) is empty, start a new round. Don't verify.
 4. **Drift check.** Compare the current branch and HEAD with the ones in the brief. If they differ and Codex didn't cause it, separate those changes from Codex's before you judge the work.
