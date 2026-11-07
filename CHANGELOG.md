@@ -6,6 +6,8 @@
 - Monorepos: a nested project is folded into the root only when the root declares it as a workspace member (npm/Yarn/Bun `workspaces`, `pnpm-workspace.yaml`, Deno, Cargo, uv, `go.work`, Dart, Elixir umbrellas). Before, any root manifest hid the nested project's commands.
 - Codex trust: paths with quotes or backslashes no longer add a duplicate section on every run; a section without `trust_level` is filled in; an explicit `trust_level` such as `untrusted` is kept and reported as `STATUS:kept:codex_trust`.
 - `--without` turns off a plugin that an earlier run enabled.
+- `delegate-codex` hardens verification: `HEAD` in the brief, empty-delivery and drift checks, a `PASS`/`FAIL`/`INCONCLUSIVE` verdict, and no re-running unchanged checks. The orchestration block closes with what was left unverified.
+- `delegate-codex` adds a review brief for delegated reviews (`ACCEPT`/`CORRECT`/`BLOCKED`) and how to act on each verdict.
 
 ## 1.0.0
 
