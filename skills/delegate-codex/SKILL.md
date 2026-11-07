@@ -40,6 +40,8 @@ Do not mix a `shared` task with worktrees touching the same files.
 
 `clientRequestId`: different per round (`r1`, `r2`...), stable when retrying the same call. Keep each `taskId` with its slug and round. Do not pass `runtimeMode`.
 
+A delegated review uses `"role": "review"` and the review brief (§4). It is read-only, so it can run `shared` next to an open task.
+
 After delegating, **end the turn**. No polling or Bash watchers: T3 wakes you with the result.
 
 ## 4. Brief template
@@ -47,7 +49,7 @@ After delegating, **end the turn**. No polling or Bash watchers: T3 wakes you wi
 Codex does not see the conversation. The brief must stand on its own:
 
 ```
-You are the implementation agent. Repo: <path>. Branch: <branch>. Working tree: <summary of git status --short>.
+You are the implementation agent. Repo: <path>. Branch: <branch>. HEAD: <git rev-parse HEAD>. Working tree: <summary of git status --short>.
 
 Goal: <what and why, 1-3 sentences>.
 Context: <relevant files, functions, business rules>.
@@ -67,12 +69,27 @@ When done, commit on this worktree's branch (no push) and end your reply with:
 WORKTREE=<pwd>  BRANCH=<git rev-parse --abbrev-ref HEAD>  COMMIT=<git rev-parse HEAD>
 ```
 
+Review brief (delegated reviews and re-checks):
+
+```
+You are a read-only reviewer. Repo: <path>. Branch: <branch>. HEAD: <sha>.
+Review: <diff range or files> against this contract:
+<goal + acceptance criteria from the implementation brief>
+Focus: correctness, security, regressions, edge cases, missing tests. No style-only feedback.
+Do not edit files.
+Reply with a verdict first, ACCEPT, CORRECT or BLOCKED, then findings ordered by severity.
+Each finding gives file:line, reproducible evidence, and the smallest correction that fixes it.
+```
+
 ## 5. On waking
 
 1. `task_status(taskId)` → `summary`. If `workState` is not `result_available`, keep waiting (end the turn).
 2. **Worktree:** bring the work to the main checkout without committing: `git merge --squash <BRANCH>` (or `git cherry-pick --no-commit <COMMIT>`). If parallel tasks conflict, resolve it yourself or start a `shared` round to resolve it.
-3. **Verify yourself:** run the verification commands and read the full diff against the acceptance criteria and limits. Never accept Codex's "tests pass".
-4. If it fails: a new round (`r<N+1>`) with the original brief + the exact error + what is missing. After 3 failed rounds of the same task, stop and report.
+3. **Empty delivery is a failure.** If the diff (or the worktree commit) is empty, start a new round. Don't verify.
+4. **Drift check.** Compare the current branch and HEAD with the ones in the brief. If they differ and Codex didn't cause it, separate those changes from Codex's before you judge the work.
+5. **Verify yourself:** run the verification commands and read the full diff against the acceptance criteria and limits. Try to refute completion, not confirm Codex's story; never accept its "tests pass". The verdict is `PASS`, `FAIL` or `INCONCLUSIVE`: anything you couldn't run (no DB, missing secret, flaky test) is `INCONCLUSIVE` and gets named, never reported as passing.
+6. If it fails: a new round (`r<N+1>`) with the original brief + the exact error + what is missing. Don't re-run a check unless something changed since it last ran (new diff, new input). After 3 failed rounds of the same task, stop and report.
+7. **Review results:** `ACCEPT` does not replace your own verification. `CORRECT`: fix small findings yourself and send larger ones as a new implementation round. `BLOCKED`: stop and report.
 
 ## 6. Stuck tasks
 

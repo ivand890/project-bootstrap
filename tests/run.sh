@@ -40,7 +40,9 @@ for f in "$REPO"/skills/init-project/integrations/*.json; do
 done
 for l in en es; do
   check "templates exist: $l" "[ -s '$REPO/skills/init-project/templates/$l/orchestration.md' ] && [ -s '$REPO/skills/init-project/templates/$l/guardrails.md' ]"
+  check "template marks unrun checks: $l" "grep -q INCONCLUSIVE '$REPO/skills/init-project/templates/$l/orchestration.md'"
 done
+check "delegate-codex brief pins HEAD and review verdicts" "grep -q 'HEAD: <git rev-parse HEAD>' '$REPO/skills/delegate-codex/SKILL.md' && grep -q 'ACCEPT, CORRECT or BLOCKED' '$REPO/skills/delegate-codex/SKILL.md'"
 check "template names the bundled skill" "grep -q delegate-codex '$REPO/skills/init-project/templates/es/orchestration.md' && [ -f '$REPO/skills/delegate-codex/SKILL.md' ]"
 check "no personal paths in the package" "! grep -rnE '/Users/|ivand' '$REPO/skills' '$REPO/hooks' >/dev/null"
 
