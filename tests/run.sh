@@ -41,8 +41,10 @@ done
 for l in en es; do
   check "templates exist: $l" "[ -s '$REPO/skills/init-project/templates/$l/orchestration.md' ] && [ -s '$REPO/skills/init-project/templates/$l/guardrails.md' ]"
   check "template marks unrun checks: $l" "grep -q INCONCLUSIVE '$REPO/skills/init-project/templates/$l/orchestration.md'"
-done
 check "delegate-codex brief pins HEAD and review verdicts" "grep -q 'HEAD: <git rev-parse HEAD>' '$REPO/skills/delegate-codex/SKILL.md' && grep -q 'ACCEPT, CORRECT or BLOCKED' '$REPO/skills/delegate-codex/SKILL.md'"
+  check "template names the issue lookup and standing limits: $l" "grep -q 'gh issue list' '$REPO/skills/init-project/templates/$l/orchestration.md' && grep -q 'AGENTS.md' '$REPO/skills/init-project/templates/$l/orchestration.md' && ! grep -qE '~20 ' '$REPO/skills/init-project/templates/$l/orchestration.md'"
+done
+check "delegate-codex brief carries the issue and standing limits" "grep -q '^Issue: ' '$REPO/skills/delegate-codex/SKILL.md' && grep -q 'gh issue list' '$REPO/skills/delegate-codex/SKILL.md' && grep -q 'Standing limits for Codex' '$REPO/skills/delegate-codex/SKILL.md'"
 check "template names the bundled skill" "grep -q delegate-codex '$REPO/skills/init-project/templates/es/orchestration.md' && [ -f '$REPO/skills/delegate-codex/SKILL.md' ]"
 check "no personal paths in the package" "! grep -rnE '/Users/|ivand' '$REPO/skills' '$REPO/hooks' >/dev/null"
 
@@ -173,6 +175,10 @@ check "initialized project: new stack only suggested" '! jq -e ".enabledPlugins[
 # --- Profiles -----------------------------------------------------------------
 d="$(new orch)"; out="$(bash "$S/setup.sh" "$d" --no-install)"
 check "T3 + Codex present: orchestrated" 'grep -q "Profile: orchestrated" <<< "$out" && grep -qF "BEGIN:t3-codex-orchestration" "$d/CLAUDE.md" && grep -qF "[projects.\"$d\"]" "$HOME/.codex/config.toml"'
+check "orchestrated: hints at missing standing limits" 'grep -q STATUS:hint:standing_limits <<< "$out"'
+d="$(new orch-standing)"; printf '# Agents\n\n## Standing limits for Codex\n- Do not restart the service.\n' > "$d/AGENTS.md"
+out="$(bash "$S/setup.sh" "$d" --no-install)"
+check "standing limits present: no hint, section kept" '! grep -q STATUS:hint:standing_limits <<< "$out" && grep -q "Do not restart the service" "$d/AGENTS.md"'
 d="$(new orch-notrust)"; bash "$S/setup.sh" "$d" --no-install --no-trust >/dev/null
 check "--no-trust skips Codex trust" '! grep -qF "$d" "$HOME/.codex/config.toml"'
 d="$(new base)"; out="$(bash "$S/setup.sh" "$d" --no-install --profile base)"

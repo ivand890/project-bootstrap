@@ -7,6 +7,9 @@
 - Codex trust: paths with quotes or backslashes no longer add a duplicate section on every run; a section without `trust_level` is filled in; an explicit `trust_level` such as `untrusted` is kept and reported as `STATUS:kept:codex_trust`.
 - `--without` turns off a plugin that an earlier run enabled.
 - `delegate-codex` hardens verification: `HEAD` in the brief, empty-delivery and drift checks, a `PASS`/`FAIL`/`INCONCLUSIVE` verdict, and no re-running unchanged checks. The orchestration block closes with what was left unverified.
+- Plan step and brief read the tracking issue: its acceptance criteria go into the brief verbatim, and Close gives each one a status.
+- Task size is set by limits you can check while writing the brief (one concern, 5 criteria, 2 areas) instead of "~20 Codex minutes".
+- A project's own standing limits go in `AGENTS.md` under "Standing limits for Codex". The brief points to it and `init-project` offers to create it (`STATUS:hint:standing_limits`).
 - `delegate-codex` adds a review brief for delegated reviews (`ACCEPT`/`CORRECT`/`BLOCKED`) and how to act on each verdict.
 
 ## 1.0.0

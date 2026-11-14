@@ -43,7 +43,8 @@ How to read `STATUS:`:
 - `blocked:malformed markers`: show the markers and fix them with the user. Never use `--force` as a fix.
 - `unmarked`: an orchestration section exists without markers. Show the difference and offer to migrate it, keeping the project's own limits.
 - `failed:*`: name it in the report.
-- `hint:*`: mention the suggestion in the report; do not act on it.
+- `hint:standing_limits`: `AGENTS.md` has no "Standing limits for Codex" section. Offer to add it ("Límites permanentes para Codex" in a Spanish project) and explain what belongs there: rules that hold for every delegated task and are specific to this project, such as hardware that is attached, services that must not be restarted, paths that must never be opened, and how to run the app or the tests safely (which env vars isolate a run). Codex reads `AGENTS.md` on its own. Create the section only if the user agrees, with the rules they give; never invent rules.
+- other `hint:*`: mention the suggestion in the report; do not act on it.
 - `kept:codex_trust <level>`: the user set that trust level for the project in Codex (`unknown`: in a form the script does not edit). Report it; do not change it.
 
 ## 3. Register in T3 (`orchestrated` profile with `t3-code` MCP tools only)
