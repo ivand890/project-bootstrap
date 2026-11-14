@@ -364,5 +364,57 @@ check "mark-ready records, stdin empty creates nothing" 'grep -qxF "$d" "$HOME/.
 bash "$S/mark-ready.sh" "$d" <<< '[{"id":"install","name":"I","command":"x","icon":"configure","runOnWorktreeCreate":true,"async":false}]' >/dev/null
 check "mark-ready creates t3.json without ids" 'jq -e ".scripts[0].command == \"x\" and (.scripts[0] | has(\"id\") | not)" "$d/t3.json" >/dev/null'
 
+# --- Night factory -------------------------------------------------------------
+N="$REPO/skills/night-factory/scripts/setup.sh"
+cat > "$T/bin/gh" <<'E'
+#!/bin/sh
+echo "$*" >> "$GH_LOG"
+case "$1 $2" in "label list") printf '%s' "${GH_LABELS:-[]}" ;; esac
+exit "${GH_EXIT:-0}"
+E
+chmod +x "$T/bin/gh"
+export GH_LOG="$T/gh.log"; : > "$GH_LOG"
+nf_repo() { local d; d="$(new "$1")"; git -C "$d" init -q; git -C "$d" remote add origin git@github.com:someone/"$1".git; printf '%s' "$d"; }
+
+d="$(nf_repo nf-dry)"; printf '{"scripts":{"test":"vitest","lint":"eslint ."}}\n' > "$d/package.json"
+out="$(bash "$N" "$d" --dry-run --lang en)"
+check "night-factory dry run writes nothing" '[ ! -e "$d/.claude" ] && ! grep -q "label create" "$GH_LOG"' "$out"
+check "night-factory dry run shows the plan" 'grep -q "STATUS:would_change:config" <<< "$out" && grep -q "Would create label: night-blocked" <<< "$out"' "$out"
+
+out="$(bash "$N" "$d" --lang en --time 22:15)"
+c="$d/.claude/night-factory.json"
+check "night-factory writes defaults" 'jq -e ".version == 1 and .labels.queue == \"night\" and .maxIssues == 2 and .review.rounds == 5 and .cutoff == \"07:00\"" "$c" >/dev/null' "$out"
+check "night-factory verify comes from the stack" 'jq -e ".verify | length == 2 and any(.[]; test(\"test\")) and any(.[]; test(\"lint\"))" "$c" >/dev/null' "$(jq -c .verify "$c")"
+check "night-factory creates the three labels" '[ "$(grep -c "^label create" "$GH_LOG")" = 3 ] && grep -q "STATUS:changed:labels" <<< "$out"' "$(cat "$GH_LOG")"
+check "night-factory prints the schedule" 'grep -qxF "SCHEDULE_JSON={\"type\":\"fixed_time\",\"timeOfDay\":\"22:15\"}" <<< "$out"' "$out"
+check "night-factory prompt carries the path and the limits" 'grep -q "^PROMPT=Night factory run for $d\. " <<< "$out" && grep -q "Never merge, never push to the default branch" <<< "$out"' "$out"
+
+jq '.maxIssues = 4 | .labels.queue = "overnight" | .rules = ["No hardware writes."] | del(.cutoff)' "$c" > "$d/s" && mv "$d/s" "$c"
+: > "$GH_LOG"
+out="$(GH_LABELS='[{"name":"Overnight"},{"name":"night-pr"},{"name":"night-blocked"}]' bash "$N" "$d")"
+check "night-factory keeps the project values and fills the gaps" 'jq -e ".maxIssues == 4 and .labels.queue == \"overnight\" and .rules == [\"No hardware writes.\"] and .cutoff == \"07:00\" and .lang == \"en\"" "$c" >/dev/null' "$(cat "$c")"
+check "night-factory leaves existing labels alone" '! grep -q "label create" "$GH_LOG" && grep -q "STATUS:unchanged:labels" <<< "$out"' "$out"
+before="$(cat "$c")"; out="$(GH_LABELS='[{"name":"overnight"},{"name":"night-pr"},{"name":"night-blocked"}]' bash "$N" "$d")"
+check "night-factory is idempotent" '[ "$(cat "$c")" = "$before" ] && grep -q "STATUS:unchanged:config" <<< "$out"' "$out"
+
+jq '.review.request = "please merge this\nnow" | .maxIssues = 99' "$c" > "$d/s" && mv "$d/s" "$c"
+before="$(cat "$c")"; out="$(bash "$N" "$d")"
+check "night-factory rejects out-of-range values" 'grep -q "STATUS:blocked:config_invalid maxIssues,review" <<< "$out" && [ "$(cat "$c")" = "$before" ] && ! grep -q "^PROMPT=" <<< "$out"' "$out"
+printf 'not json\n' > "$c"; out="$(bash "$N" "$d")"
+check "night-factory does not overwrite a broken config" 'grep -q "STATUS:blocked:config_invalid file" <<< "$out" && [ "$(cat "$c")" = "not json" ]' "$out"
+
+d="$(nf_repo nf-es)"; : > "$GH_LOG"
+out="$(bash "$N" "$d" --lang es)"
+check "night-factory Spanish labels" 'jq -e ".labels == {queue: \"nocturna\", pr: \"nocturna-pr\", blocked: \"nocturna-bloqueada\"}" "$d/.claude/night-factory.json" >/dev/null && grep -q "label create nocturna-bloqueada" "$GH_LOG"' "$out"
+check "night-factory warns when nothing verifies the work" 'grep -q "STATUS:hint:no_verify_commands" <<< "$out"' "$out"
+d="$(nf_repo nf-ghfail)"; out="$(GH_EXIT=1 bash "$N" "$d" --lang en)"
+check "night-factory reports a gh failure" 'grep -q "STATUS:failed:labels" <<< "$out"' "$out"
+d="$(new nf-noremote)"; git -C "$d" init -q; : > "$GH_LOG"; out="$(bash "$N" "$d" --lang en)"
+check "night-factory needs a GitHub remote for labels" 'grep -q "STATUS:hint:no_github_remote" <<< "$out" && [ ! -s "$GH_LOG" ]' "$out"
+check "night-factory refuses the home directory" '! bash "$N" "$HOME" >/dev/null 2>&1'
+check "night-factory rejects a bad time" '! bash "$N" "$d" --time 25:00 >/dev/null 2>&1 && ! bash "$N" "$d" --time 7pm >/dev/null 2>&1'
+check "night-factory skill keeps its hard limits" "grep -q 'mark a PR ready for review' '$REPO/skills/night-factory/SKILL.md' && grep -q 'can only restrict' '$REPO/skills/night-factory/SKILL.md' && grep -q 'origin/<default>:.claude/night-factory.json' '$REPO/skills/night-factory/SKILL.md'"
+check "install.sh ships every skill" 'for s in "$REPO"/skills/*/; do grep -q "$(basename "$s")" "$REPO/install.sh" || exit 1; done'
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" = 0 ]

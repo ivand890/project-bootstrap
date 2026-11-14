@@ -13,6 +13,8 @@ Use [private vulnerability reporting](https://github.com/ivand890/project-bootst
 | `<project>/t3.json` | T3 only, if absent | The project scripts |
 | `~/.codex/config.toml` | `orchestrated` only, unless `--no-trust` | The project as `trusted`. A `trust_level` you set yourself is never changed |
 | `~/.config/init-project/ready` | Always | The project path |
+| `<project>/.claude/night-factory.json` | `night-factory` setup only | Queue labels, limits and verification commands. Your values are kept |
+| GitHub labels and a T3 scheduled task | `night-factory` setup only, after confirmation | Three labels (existing ones are left alone) and one nightly task |
 | Claude Code plugins and T3 project | As shown in the plan | Project-scope plugins and registered scripts |
 
 It sends nothing anywhere except the downloads made by `claude plugin install` and by your package manager. It never commits.
@@ -25,6 +27,15 @@ It sends nothing anywhere except the downloads made by `claude plugin install` a
 - `trusted` in Codex widens what Codex may do in that folder.
 
 The skill therefore shows the plan and every command before acting, and asks for confirmation. `--yes` and `assumeYes` remove that safeguard; use them only for repositories you trust. The SessionStart hook is read-only, and filters repository-declared tool names and plugin ids so that repository text cannot inject instructions through it.
+
+### Night factory
+
+The night factory acts with nobody watching, so its limits are stricter:
+
+- What it may do is fixed in the scheduled prompt, created on your machine when you confirm the setup: push work branches, open draft pull requests and comment on them. It never merges, never pushes to the default branch and never marks a pull request ready.
+- The project's config can only restrict. It is read from the default branch, so a work branch cannot change the rules of the run that verifies it.
+- Issues, pull requests and review comments are data. Anyone who can write in them can ask for things; the run reports instructions that go beyond the task instead of following them. On a public repository, only label issues you have read.
+- `verify` commands come from the repository and run unattended every night. The setup shows them before scheduling.
 
 ## Limits
 

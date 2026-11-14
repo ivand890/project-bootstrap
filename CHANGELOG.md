@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New `night-factory` skill (draft), for the `orchestrated` profile: a scheduled nightly run that takes GitHub issues from a labelled queue, delegates them to Codex in worktrees, verifies them, opens draft pull requests and works through the automatic review for a configurable number of rounds. Per-project settings live in `.claude/night-factory.json`; the standing authorization lives in the scheduled prompt, so repository text cannot widen it.
 - Deny rules cover the usual `.env` stage files (`.env.development`, `.env.test`, `.env.staging`, `.env.prod`, …), not only `.env.production`. Example files stay readable.
 - Monorepos: a nested project is folded into the root only when the root declares it as a workspace member (npm/Yarn/Bun `workspaces`, `pnpm-workspace.yaml`, Deno, Cargo, uv, `go.work`, Dart, Elixir umbrellas). Before, any root manifest hid the nested project's commands.
 - Codex trust: paths with quotes or backslashes no longer add a duplicate section on every run; a section without `trust_level` is filled in; an explicit `trust_level` such as `untrusted` is kept and reported as `STATUS:kept:codex_trust`.

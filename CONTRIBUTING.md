@@ -2,7 +2,7 @@
 
 ```bash
 bash tests/run.sh                   # no dependencies beyond bash, git and jq
-shellcheck -x -S warning install.sh tests/run.sh skills/init-project/scripts/*.sh
+shellcheck -x -S warning install.sh tests/run.sh skills/init-project/scripts/*.sh skills/night-factory/scripts/*.sh
 claude plugin validate .
 ```
 

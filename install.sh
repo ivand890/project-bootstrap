@@ -18,7 +18,7 @@ done
 command -v jq >/dev/null || echo "Warning: the skills need jq, which is not installed." >&2
 
 mkdir -p "$TARGET"
-for skill in init-project delegate-codex; do
+for skill in init-project delegate-codex night-factory; do
   dest="$TARGET/$skill"
   if [ -e "$dest" ] || [ -L "$dest" ]; then
     [ "$FORCE" = 1 ] || { echo "$dest already exists; use --force to replace it." >&2; exit 1; }

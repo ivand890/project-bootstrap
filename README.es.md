@@ -93,6 +93,23 @@ Las herramientas que el stack no delata se declaran por proyecto en `.claude/ini
 {"tools": ["ffmpeg"]}
 ```
 
+## Fábrica nocturna (borrador)
+
+Con el perfil `orchestrated`, la skill `night-factory` convierte una etiqueta en una cola de trabajo nocturno. Pídele a Claude "monta una fábrica nocturna en este proyecto".
+
+Cada noche, a la hora que elijas, toma las issues con la etiqueta `nocturna`, hace que Codex implemente cada una en su propio worktree, corre él mismo tus comandos de verificación, abre un pull request en **borrador** y atiende la revisión automática, corrigiendo los hallazgos reales hasta cinco rondas. Por la mañana hay un reporte: qué tiene pull request, qué quedó bloqueado y por qué.
+
+Nunca hace merge, nunca sube a la rama principal y nunca marca un pull request como listo. La configuración vive en `.claude/night-factory.json`:
+
+```json
+{"labels": {"queue": "nocturna", "pr": "nocturna-pr", "blocked": "nocturna-bloqueada"},
+ "maxIssues": 2, "implementationRounds": 3,
+ "review": {"rounds": 5, "reviewer": "chatgpt-codex-connector[bot]", "request": "@codex review", "waitMinutes": 10},
+ "cutoff": "07:00", "verify": ["npm test"], "rules": ["No escribir en hardware real."]}
+```
+
+La máquina debe estar encendida, con T3 Code abierto, a la hora programada. El protocolo es nuevo y puede cambiar.
+
 ## Deshacer
 
 1. Borra el bloque entre los marcadores `BEGIN` y `END` de `CLAUDE.md`.

@@ -93,6 +93,23 @@ Tools the stack does not reveal can be declared per project in `.claude/init-pro
 {"tools": ["ffmpeg"]}
 ```
 
+## Night factory (draft)
+
+With the `orchestrated` profile, the `night-factory` skill turns a label into an overnight queue. Ask Claude to "set up a night factory for this project".
+
+Every night at the time you choose it takes the issues labelled `night`, has Codex implement each one in its own worktree, runs your verification commands itself, opens a **draft** pull request and works through the automatic review, fixing real findings for up to five rounds. In the morning there is a report: what has a pull request, what was blocked and why.
+
+It never merges, never pushes to the default branch and never marks a pull request ready. Settings live in `.claude/night-factory.json`:
+
+```json
+{"labels": {"queue": "night", "pr": "night-pr", "blocked": "night-blocked"},
+ "maxIssues": 2, "implementationRounds": 3,
+ "review": {"rounds": 5, "reviewer": "chatgpt-codex-connector[bot]", "request": "@codex review", "waitMinutes": 10},
+ "cutoff": "07:00", "verify": ["npm test"], "rules": ["No writes to real hardware."]}
+```
+
+The machine must be on, with T3 Code open, at the scheduled time. The protocol is new; expect it to change.
+
 ## Undo
 
 1. Delete the block between the `BEGIN` and `END` markers in `CLAUDE.md`.
