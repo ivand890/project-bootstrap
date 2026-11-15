@@ -46,21 +46,29 @@ After delegating, **end the turn**. No polling or Bash watchers: T3 wakes you wi
 
 ## 4. Brief template
 
+Before writing it, find the issue that tracks the work (the number in the request, `gh issue list`, the linked milestone) and copy its acceptance criteria word for word. One brief covers one concern, at most 5 acceptance criteria and a may-touch list spanning at most 2 areas of the repository. Over any of those limits, split it into more tasks.
+
 Codex does not see the conversation. The brief must stand on its own:
 
 ```
 You are the implementation agent. Repo: <path>. Branch: <branch>. HEAD: <git rev-parse HEAD>. Working tree: <summary of git status --short>.
 
+Read the "Standing limits for Codex" section of AGENTS.md first; it is binding.
+
+Issue: <#N and URL, or "none">.
 Goal: <what and why, 1-3 sentences>.
 Context: <relevant files, functions, business rules>.
 You may touch: <paths>. Do not touch: <paths>.
-Acceptance criteria:
+Acceptance criteria (the issue's, verbatim):
 - <checkable 1>
 - <checkable 2>
+Deviations from the issue: <each criterion left out or changed, and why; or "none">.
 Verification (run it and report the output): <the project's test/typecheck/lint commands>.
 Limits: <the applicable "Limits for Codex" from CLAUDE.md>.
 Do not push or open PRs.
 ```
+
+Drop the "Standing limits" line when `AGENTS.md` has no such section ("Límites permanentes para Codex" in Spanish projects). A rule you are about to write into a second brief belongs in that section instead.
 
 Only with `isolation: "worktree"`, add:
 
