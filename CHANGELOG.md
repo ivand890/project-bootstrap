@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - Deny rules cover the usual `.env` stage files (`.env.development`, `.env.test`, `.env.staging`, `.env.prod`, …), not only `.env.production`. Example files stay readable.
 - Monorepos: a nested project is folded into the root only when the root declares it as a workspace member (npm/Yarn/Bun `workspaces`, `pnpm-workspace.yaml`, Deno, Cargo, uv, `go.work`, Dart, Elixir umbrellas). Before, any root manifest hid the nested project's commands.
@@ -17,6 +17,7 @@
 - Verification runs once from clean; repeat loops only for concurrency or timing changes, long runs in the background. The brief has an `Artifacts:` line.
 - New Review step between Iterate and Close: watch the PR, triage each finding, fix or reply, and only then start work that builds on it. It says what to do when no review arrives.
 - `delegate-codex` §7 documents PRs that build on each other: stack by default, merge in order with merge commits, retarget the next PR before deleting a merged branch, and fix findings on earlier PRs in one PR at the tip.
+- The plugin has an icon and the marketplace manifest has a description.
 - `delegate-codex` adds a review brief for delegated reviews (`ACCEPT`/`CORRECT`/`BLOCKED`) and how to act on each verdict.
 
 ## 1.0.0
