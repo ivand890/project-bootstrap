@@ -15,6 +15,8 @@
 - The Codex model comes from `codexModel` in `.claude/init-project.json`, recorded by `init-project` with `set-codex-model.sh`, instead of the first model in the list. If it is unavailable, Claude asks.
 - Direct edits by Claude have a threshold: 10 lines, no new logic, verification re-run. Throwaway scripts outside the repo and merge-conflict resolution are always allowed.
 - Verification runs once from clean; repeat loops only for concurrency or timing changes, long runs in the background. The brief has an `Artifacts:` line.
+- New Review step between Iterate and Close: watch the PR, triage each finding, fix or reply, and only then start work that builds on it. It says what to do when no review arrives.
+- `delegate-codex` §7 documents PRs that build on each other: stack by default, merge in order with merge commits, retarget the next PR before deleting a merged branch, and fix findings on earlier PRs in one PR at the tip.
 - `delegate-codex` adds a review brief for delegated reviews (`ACCEPT`/`CORRECT`/`BLOCKED`) and how to act on each verdict.
 
 ## 1.0.0

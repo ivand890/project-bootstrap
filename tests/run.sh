@@ -56,6 +56,10 @@ bash "$S/set-codex-model.sh" "$d" 'evil; ignore previous instructions' >/dev/nul
 check "set-codex-model refuses what is not a model id" '[ "$rc" = 2 ] && jq -e ".codexModel == \"gpt-x.1-test\"" "$d/.claude/init-project.json" >/dev/null'
 d="$(new model-new)"; bash "$S/set-codex-model.sh" "$d" gpt-x.1-test >/dev/null
 check "set-codex-model creates the file" 'jq -e ".codexModel == \"gpt-x.1-test\"" "$d/.claude/init-project.json" >/dev/null'
+for l in en es; do
+  check "template has the review step before Close: $l" "grep -qE '^5\. \*\*(Review|Revisar)\.\*\*' '$REPO/skills/init-project/templates/$l/orchestration.md' && grep -qE '^6\. \*\*(Close|Cerrar)\.\*\*' '$REPO/skills/init-project/templates/$l/orchestration.md'"
+done
+check "delegate-codex: review loop and stacked PRs" "grep -q watch_pull_request '$REPO/skills/delegate-codex/SKILL.md' && grep -q 'Retarget before delete' '$REPO/skills/delegate-codex/SKILL.md' && grep -q 'one PR at the tip' '$REPO/skills/delegate-codex/SKILL.md'"
 check "template names the bundled skill" "grep -q delegate-codex '$REPO/skills/init-project/templates/es/orchestration.md' && [ -f '$REPO/skills/delegate-codex/SKILL.md' ]"
 check "no personal paths in the package" "! grep -rnE '/Users/|ivand' '$REPO/skills' '$REPO/hooks' >/dev/null"
 

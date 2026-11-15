@@ -125,4 +125,28 @@ If the thread wakes for another reason and tasks are open, check them with `task
 
 ## 7. PRs
 
-If the user asks for a PR: create it yourself after verifying, and register each PR with `link_pull_request`.
+Open a PR only when the user asks. Create it yourself after verifying, and register each one with `link_pull_request`.
+
+### Review loop
+
+Every PR goes through this before any work that builds on it starts:
+
+1. **Watch.** `watch_pull_request`, then end the turn; T3 wakes you on reviews, comments and checks. If the turn may not end (§3), do work that does not build on the PR.
+2. **Triage.** When the review lands, read every finding and decide whether it is valid by checking it against the code. Review bots are sometimes wrong.
+3. **Fix** the valid ones on the PR's branch: yourself within the direct-edit threshold in CLAUDE.md, otherwise a delegated round. Verify and push.
+4. **Reply** on each finding's thread: the commit that fixes it, or why it is not valid.
+
+If no review has arrived when the next task is ready, check once (`gh pr view <n> --json reviews,comments`, and the inline comments). With nothing there 15 minutes after the PR opened, or in a repository with no reviewer configured, go on and tell the user the PR is unreviewed. The watch stays on: a late review is handled when it wakes you, before the task after that.
+
+### PRs that build on each other
+
+Default: **stack**, because Claude usually cannot merge.
+
+1. One task per PR. Base each PR on the previous branch: `gh pr create --base <previous branch>`.
+2. Merge in order, oldest first, with merge commits. A squash or rebase rewrites the commits the later PRs sit on.
+3. **Retarget before delete.** Before a merged branch is deleted, point the next PR at the default branch: `gh pr edit <next> --base <default branch>`. Deleting first can close the dependent PR.
+4. A finding is fixed on its own PR while that PR is the tip. Once later PRs sit on it, leave the early branch alone: fixes for earlier PRs go in one PR at the tip, with a reply on each finding that links the fix.
+
+The review loop is what keeps a stack short. A finding handled before the next task starts never needs the tip PR.
+
+**No stack** when the user merges as the work goes, or has given merge authority: start the next task from the updated default branch after the previous PR merges. Never merge without being asked.
