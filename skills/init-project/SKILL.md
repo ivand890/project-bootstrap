@@ -57,7 +57,8 @@ If the T3 tools are not available, skip this section and run `mark-ready.sh <pat
 2. If it exists, merge its scripts with `SCRIPTS_JSON` by `id` (existing fields win; missing ones are added) and save with `t3_project_update`.
 3. Pass the final scripts on stdin to `bash "${CLAUDE_SKILL_DIR}/scripts/mark-ready.sh" <path>`: it records the project and, if there is no `t3.json`, creates one so the scripts travel with the repo.
 4. The `install` script needs `runOnWorktreeCreate: true` and `async: false`; otherwise T3 starts the agent while dependencies are still installing.
-5. `orchestrator_capabilities`: confirm a `codex` provider with `canRunChildTask: true` and note its first model. If missing, warn that delegation will not work until Codex is configured in T3, and to check **Settings → Providers** for the project too.
+5. `orchestrator_capabilities`: confirm a `codex` provider with `canRunChildTask: true`. If missing, warn that delegation will not work until Codex is configured in T3, and to check **Settings → Providers** for the project too.
+6. Codex model: if `.claude/init-project.json` has a `codexModel` the provider still offers (use `search` when it is not in the short list), keep it. Otherwise show the models on offer and ask the user which one delegated tasks should use; never choose by list position. Record the answer with `bash "${CLAUDE_SKILL_DIR}/scripts/set-codex-model.sh" <path> <model>`. With no answer, leave it unset and say so in the report: `delegate-codex` asks on the first delegation.
 
 Do not change the project's `defaultModelSelection`. Do not add anything but scripts to `t3.json`, or set `defaultThreadEnvMode`, `worktreeSubmodules` or `runOnSettle` unless asked.
 
@@ -76,4 +77,4 @@ With the confirmation from step 1, run the `install` command at the project root
 
 ## 5. Report
 
-A short table: profile, plugins (installed, already there, failed), `settings.json`, `CLAUDE.md`, Codex trust, T3 project and scripts, available Codex model. Include any update result, warning that those changes stay uncommitted in each working tree and reach other machines only after commit and push. Add suggestions from `hint:*`. New plugins load after **Restart agent session** or in the next Claude session. Do not commit unless asked.
+A short table: profile, plugins (installed, already there, failed), `settings.json`, `CLAUDE.md`, Codex trust, T3 project and scripts, recorded Codex model. Include any update result, warning that those changes stay uncommitted in each working tree and reach other machines only after commit and push. Add suggestions from `hint:*`. New plugins load after **Restart agent session** or in the next Claude session. Do not commit unless asked.

@@ -10,6 +10,11 @@
 - Plan step and brief read the tracking issue: its acceptance criteria go into the brief verbatim, and Close gives each one a status.
 - Task size is set by limits you can check while writing the brief (one concern, 5 criteria, 2 areas) instead of "~20 Codex minutes".
 - A project's own standing limits go in `AGENTS.md` under "Standing limits for Codex". The brief points to it and `init-project` offers to create it (`STATUS:hint:standing_limits`).
+- `delegate-codex` defaults to `worktree` isolation, with the commit-first and merge-back steps in order and a recipe for parallel briefs. `shared` is the exception. Local commits on a working branch are now part of the workflow; push and PR still wait for the user.
+- `delegate-codex` says how to wait when the turn cannot end (`/goal`, Stop hooks): one blocking `t3_thread_wait`, and stale completion notices are ignored.
+- The Codex model comes from `codexModel` in `.claude/init-project.json`, recorded by `init-project` with `set-codex-model.sh`, instead of the first model in the list. If it is unavailable, Claude asks.
+- Direct edits by Claude have a threshold: 10 lines, no new logic, verification re-run. Throwaway scripts outside the repo and merge-conflict resolution are always allowed.
+- Verification runs once from clean; repeat loops only for concurrency or timing changes, long runs in the background. The brief has an `Artifacts:` line.
 - `delegate-codex` adds a review brief for delegated reviews (`ACCEPT`/`CORRECT`/`BLOCKED`) and how to act on each verdict.
 
 ## 1.0.0

@@ -90,8 +90,10 @@ Optional config in `~/.config/init-project/config.json`:
 Tools the stack does not reveal can be declared per project in `.claude/init-project.json`:
 
 ```json
-{"tools": ["ffmpeg"]}
+{"tools": ["ffmpeg"], "codexModel": "<model id>"}
 ```
+
+`codexModel` is the model delegated tasks use; `init-project` records it after asking you.
 
 ## Undo
 
