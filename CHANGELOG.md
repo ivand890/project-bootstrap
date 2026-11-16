@@ -3,11 +3,25 @@
 ## Unreleased
 
 - New `night-factory` skill (draft), for the `orchestrated` profile: a scheduled nightly run that takes GitHub issues from a labelled queue, delegates them to Codex in worktrees, verifies them, opens draft pull requests and works through the automatic review for a configurable number of rounds. A pull request that passes verification, review and checks is merged (`--no-merge` or `merge.enabled: false` keeps drafts). A second scheduled task triages open issues written by named authors: ready ones go into the queue, the rest get a question label and a comment, and a short pass before the run picks up the day's answers. Per-project settings live in `.claude/night-factory.json`; the standing authorization lives in the scheduled prompt, so repository text cannot widen it.
+
+## 1.1.0
+
 - Deny rules cover the usual `.env` stage files (`.env.development`, `.env.test`, `.env.staging`, `.env.prod`, …), not only `.env.production`. Example files stay readable.
 - Monorepos: a nested project is folded into the root only when the root declares it as a workspace member (npm/Yarn/Bun `workspaces`, `pnpm-workspace.yaml`, Deno, Cargo, uv, `go.work`, Dart, Elixir umbrellas). Before, any root manifest hid the nested project's commands.
 - Codex trust: paths with quotes or backslashes no longer add a duplicate section on every run; a section without `trust_level` is filled in; an explicit `trust_level` such as `untrusted` is kept and reported as `STATUS:kept:codex_trust`.
 - `--without` turns off a plugin that an earlier run enabled.
 - `delegate-codex` hardens verification: `HEAD` in the brief, empty-delivery and drift checks, a `PASS`/`FAIL`/`INCONCLUSIVE` verdict, and no re-running unchanged checks. The orchestration block closes with what was left unverified.
+- Plan step and brief read the tracking issue: its acceptance criteria go into the brief verbatim, and Close gives each one a status.
+- Task size is set by limits you can check while writing the brief (one concern, 5 criteria, 2 areas) instead of "~20 Codex minutes".
+- A project's own standing limits go in `AGENTS.md` under "Standing limits for Codex". The brief points to it and `init-project` offers to create it (`STATUS:hint:standing_limits`).
+- `delegate-codex` defaults to `worktree` isolation, with the commit-first and merge-back steps in order and a recipe for parallel briefs. `shared` is the exception. Local commits on a working branch are now part of the workflow; push and PR still wait for the user.
+- `delegate-codex` says how to wait when the turn cannot end (`/goal`, Stop hooks): one blocking `t3_thread_wait`, and stale completion notices are ignored.
+- The Codex model comes from `codexModel` in `.claude/init-project.json`, recorded by `init-project` with `set-codex-model.sh`, instead of the first model in the list. If it is unavailable, Claude asks.
+- Direct edits by Claude have a threshold: 10 lines, no new logic, verification re-run. Throwaway scripts outside the repo and merge-conflict resolution are always allowed.
+- Verification runs once from clean; repeat loops only for concurrency or timing changes, long runs in the background. The brief has an `Artifacts:` line.
+- New Review step between Iterate and Close: watch the PR, triage each finding, fix or reply, and only then start work that builds on it. It says what to do when no review arrives.
+- `delegate-codex` §7 documents PRs that build on each other: stack by default, merge in order with merge commits, retarget the next PR before deleting a merged branch, and fix findings on earlier PRs in one PR at the tip.
+- The plugin has an icon and the marketplace manifest has a description.
 - `delegate-codex` adds a review brief for delegated reviews (`ACCEPT`/`CORRECT`/`BLOCKED`) and how to act on each verdict.
 
 ## 1.0.0

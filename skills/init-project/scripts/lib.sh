@@ -14,6 +14,7 @@ ORCH_END='<!-- END:t3-codex-orchestration'
 BASE_BEGIN='<!-- BEGIN:init-project-guardrails -->'
 BASE_END='<!-- END:init-project-guardrails'
 UNMARKED_HEADING='^# (Orquestación Claude → Codex|Claude → Codex orchestration)'
+STANDING_HEADING='^#+ (Standing limits for Codex|Límites permanentes para Codex)'
 
 config_get() { # key default
   local value=""
