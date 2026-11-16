@@ -1,6 +1,6 @@
 {
   "name": "project-bootstrap",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Prepare any repository for AI-assisted work: stack detection, plugins, safe permissions, CLAUDE.md guardrails and project scripts, plus an optional Claude-orchestrates-Codex workflow for T3 Code.",
   "author": {"name": "Ivan Delgado", "url": "https://github.com/ivand890"},
   "homepage": "https://github.com/ivand890/project-bootstrap",

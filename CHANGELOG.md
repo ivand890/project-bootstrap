@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
-- New `night-factory` skill (draft), for the `orchestrated` profile: a scheduled nightly run that takes GitHub issues from a labelled queue, delegates them to Codex in worktrees, verifies them, opens draft pull requests and works through the automatic review for a configurable number of rounds. A pull request that passes verification, review and checks is merged (`--no-merge` or `merge.enabled: false` keeps drafts). A second scheduled task triages open issues written by named authors: ready ones go into the queue, the rest get a question label and a comment, and a short pass before the run picks up the day's answers. Per-project settings live in `.claude/night-factory.json`; the standing authorization lives in the scheduled prompt, so repository text cannot widen it.
+- New `night-factory` skill (draft), for the `orchestrated` profile. A scheduled nightly run takes GitHub issues from a labelled queue, delegates each to Codex in a worktree based on the default branch, runs the project's verification itself, opens a draft pull request, asks for the automatic review and fixes real findings for a configurable number of rounds.
+- The night run merges a pull request that delivers the whole issue, passed verification, got a review without findings on its last commit and has green checks; it then verifies the default branch and stops merging if that fails. `--no-merge` or `merge.enabled: false` keeps every pull request a draft.
+- A second scheduled task triages open issues written by named authors: ready ones go into the queue with a note on what will be built, the rest get a question label and a comment. A short pass one hour before the run picks up the day's answers. `--no-triage` or `triage.enabled: false` turns it off.
+- Per-project settings live in `.claude/night-factory.json`, read from the default branch; the standing authorization lives in the scheduled prompts, so repository text cannot widen it. The scheduled tasks can be paused without deleting them.
 
 ## 1.1.0
 
