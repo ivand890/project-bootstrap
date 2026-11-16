@@ -89,7 +89,7 @@ defaults="$(jq -cn --arg lang "$DOC_LANG" --arg q "$l_queue" --arg p "$l_pr" --a
   maxIssues: 2, implementationRounds: 3,
   merge: {enabled: true, method: "squash"},
   triage: {maxIssues: 20},
-  review: {rounds: 5, reviewer: "chatgpt-codex-connector[bot]", request: "@codex review", waitMinutes: 10},
+  review: {rounds: 5, reviewer: "chatgpt-codex-connector[bot]", request: "@codex review", waitMinutes: 30},
   cutoff: "07:00", verify: $verify, rules: []}')"
 merged="$(jq -cn --argjson d "$defaults" --argjson e "$existing" '$d * $e')"
 

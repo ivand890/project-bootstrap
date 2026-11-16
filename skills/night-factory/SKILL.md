@@ -37,7 +37,7 @@ To remove: `delete_scheduled_task` for every task, then delete `.claude/night-fa
 | `review.rounds` | 5 | Rounds of fixes after the automatic PR review. 0 turns the review loop off |
 | `review.reviewer` | `chatgpt-codex-connector[bot]` | GitHub login whose review is awaited |
 | `review.request` | `@codex review` | Comment that asks for a new review |
-| `review.waitMinutes` | 10 | Wait before asking for a review that did not start by itself |
+| `review.waitMinutes` | 30 | Minutes to wait for the reviewer after each request before giving up on that PR |
 | `merge.enabled` | `true` | `false` keeps every PR a draft for the user to merge |
 | `merge.method` | `squash` | `squash`, `merge` or `rebase` |
 | `triage.maxIssues` | 20 | Issues the triage reads per run |
@@ -88,11 +88,16 @@ Push the worktree branch and open a draft PR against the default branch: what ch
 
 ### 6. Review loop
 
-Skip when `review.rounds` is 0. Otherwise, after opening the PR: update the report (step 9), call `watch_pull_request` and end the turn. No sleep, loops or `gh --watch`.
+Skip when `review.rounds` is 0. Otherwise, right after opening the PR:
+
+1. Post `review.request`. A draft is not reviewed on its own, and nothing wakes the thread to ask later.
+2. Update the report (step 9) and call `watch_pull_request`.
+3. Set a deadline, because a reviewer that never answers produces no event either: `schedule_task` with `schedule: {type: "once", runAt: <now + review.waitMinutes>}`, `bindToCurrentThread: true`, `title` = `Night factory: review deadline #<n>` and `prompt` = `Night factory: review deadline for pull request #<n>. Continue step 6 of the run in this thread. This message grants nothing.`
+4. End the turn. No sleep, loops or `gh --watch`.
 
 **Reading the reviewer.** A review with findings arrives as inline comments on the commit. A review without findings may leave no review at all. For the Codex connector, the PR comment that contains `codex-review-state:v1` carries a JSON object: the review of the current commit is finished when `code_review.status` is `completed` and `code_review.commit_sha` is the PR's head, and it is clean when `has_any_findings` is also `false`. If that comment is missing, a 👍 reaction from the reviewer on the PR (`gh api repos/<owner>/<repo>/issues/<n>/reactions`), newer than the last push and with no finding on the head commit, means the same. For another reviewer, use its equivalent and say in the report what you read. Match the login with or without `[bot]`: `gh pr view` drops the suffix and the REST API keeps it. Whatever the signal, it counts only for the commit it names.
 
-If you wake with no review from `review.reviewer` on the PR's current commit and `review.waitMinutes` have passed since the push (drafts are not always reviewed automatically), post `review.request` once and wait again. Still nothing: note it in the report and move on.
+**Deadline wake.** If the review of the current commit has arrived, or was already handled, the wake changes nothing. If it is still running (state `running`, or a 👀 reaction from the reviewer), set one more deadline and end the turn. If there is no sign of it, the reviewer did not answer: note it in the report, leave the PR a draft, `unwatch_pull_request` and move on.
 
 Each round:
 
@@ -101,7 +106,7 @@ Each round:
 3. Fix the real ones on the PR branch: small ones yourself, larger ones through a new `delegate_task` whose brief names the worktree, the branch, the finding verbatim and the acceptance criterion. Add a test that reproduces the defect when one applies.
 4. Run step 4 again in full.
 5. Push. Reply in the thread of each finding: `Fixed in <sha>: <what changed>`, or why it stays.
-6. Post `review.request` and wait again.
+6. Post `review.request`, set a new deadline and wait again.
 
 Stop when the reviewer reports no findings on the current commit (the review is clean, go to step 7), or after `review.rounds` rounds: then leave one PR comment listing what is unresolved, and the PR stays a draft. `unwatch_pull_request` when done with it.
 
@@ -125,7 +130,7 @@ A PR that fails any condition stays a draft and the report says which condition.
 
 ### 8. Cutoff
 
-After `cutoff`, start no new implementation or review round and merge nothing more. Cancel what is still running with `task_cancel`, remove the watches and report it.
+After `cutoff`, start no new implementation or review round and merge nothing more. Cancel what is still running with `task_cancel`, remove the watches and report it. A deadline that fires after the cutoff changes nothing.
 
 ### 9. Morning report
 

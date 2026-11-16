@@ -109,7 +109,7 @@ Nunca sube directamente a la rama principal ni se salta la protección de ramas.
 {"labels": {"queue": "nocturna", "pr": "nocturna-pr", "blocked": "nocturna-bloqueada", "question": "nocturna-pregunta"},
  "maxIssues": 2, "implementationRounds": 3,
  "merge": {"enabled": true, "method": "squash"}, "triage": {"maxIssues": 20},
- "review": {"rounds": 5, "reviewer": "chatgpt-codex-connector[bot]", "request": "@codex review", "waitMinutes": 10},
+ "review": {"rounds": 5, "reviewer": "chatgpt-codex-connector[bot]", "request": "@codex review", "waitMinutes": 30},
  "cutoff": "07:00", "verify": ["npm test"], "rules": ["No escribir en hardware real."]}
 ```
 

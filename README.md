@@ -109,7 +109,7 @@ It never pushes to the default branch directly and never bypasses branch protect
 {"labels": {"queue": "night", "pr": "night-pr", "blocked": "night-blocked", "question": "night-question"},
  "maxIssues": 2, "implementationRounds": 3,
  "merge": {"enabled": true, "method": "squash"}, "triage": {"maxIssues": 20},
- "review": {"rounds": 5, "reviewer": "chatgpt-codex-connector[bot]", "request": "@codex review", "waitMinutes": 10},
+ "review": {"rounds": 5, "reviewer": "chatgpt-codex-connector[bot]", "request": "@codex review", "waitMinutes": 30},
  "cutoff": "07:00", "verify": ["npm test"], "rules": ["No writes to real hardware."]}
 ```
 
