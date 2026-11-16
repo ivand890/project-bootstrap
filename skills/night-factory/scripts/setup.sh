@@ -88,7 +88,7 @@ defaults="$(jq -cn --arg lang "$DOC_LANG" --arg q "$l_queue" --arg p "$l_pr" --a
   labels: {queue: $q, pr: $p, blocked: $b, question: $n},
   maxIssues: 2, implementationRounds: 3,
   merge: {enabled: true, method: "squash"},
-  triage: {maxIssues: 20},
+  triage: {enabled: true, maxIssues: 20},
   review: {rounds: 5, reviewer: "chatgpt-codex-connector[bot]", request: "@codex review", waitMinutes: 30},
   cutoff: "07:00", verify: $verify, rules: []}')"
 merged="$(jq -cn --argjson d "$defaults" --argjson e "$existing" '$d * $e')"
@@ -108,7 +108,7 @@ invalid="$(jq -r '
         and (.review.request | is_line(60) and test("^@[A-Za-z0-9-]+ ")) then empty else "review" end),
     (if (.merge | type) == "object" and (.merge.enabled | type) == "boolean"
         and (.merge.method | IN("squash", "merge", "rebase")) then empty else "merge" end),
-    (if (.triage | type) == "object" and (.triage.maxIssues | is_int(1; 100)) then empty else "triage" end),
+    (if (.triage | type) == "object" and (.triage.enabled | type) == "boolean" and (.triage.maxIssues | is_int(1; 100)) then empty else "triage" end),
     (if .cutoff | type == "string" and test("^([01][0-9]|2[0-3]):[0-5][0-9]$") then empty else "cutoff" end),
     (if (.verify | type) == "array" and all(.verify[]; is_line(500) and length > 0) then empty else "verify" end),
     (if (.rules | type) == "array" and all(.rules[]; is_line(500)) then empty else "rules" end)
@@ -209,7 +209,7 @@ say "PROMPT=Night factory run for $DIR. Load the night-factory skill and follow 
 
 # Triage may queue only issues written by people the user named: with merging on, the
 # queue label is what lets an issue reach the default branch.
-if [ "$TRIAGE" = 0 ]; then
+if [ "$TRIAGE" = 0 ] || [ "$(jq -r '.triage.enabled' <<< "$merged")" != true ]; then
   say "STATUS:skipped:triage"
 else
   if [ -z "$AUTHORS" ] && command -v gh >/dev/null && printf '%s' "$remote" | grep -q 'github\.com'; then

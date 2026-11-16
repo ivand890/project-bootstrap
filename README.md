@@ -103,12 +103,12 @@ Every night at the time you choose it takes the issues labelled `night`, has Cod
 
 A second task, the triage, runs at another time of day (09:00 by default). It reads the open issues you wrote: the ones that are fully defined, or bugs it could trace, go into the queue without waiting for you; the rest get the `night-question` label and a comment with the questions, which the report repeats so you can answer in one pass. Each queued issue gets a short comment saying what will be built, and a quick pass one hour before the nightly run picks up the answers you gave during the day.
 
-It never pushes to the default branch directly and never bypasses branch protection. Set it up with `--no-merge` to keep every pull request a draft, or `--no-triage` to label the queue yourself. Settings live in `.claude/night-factory.json`:
+It never pushes to the default branch directly and never bypasses branch protection. Set it up with `--no-merge` to keep every pull request a draft, or `--no-triage` to label the queue yourself; `merge.enabled` and `triage.enabled` do the same from the config. To stop for a while, ask Claude to pause the night factory: the scheduled tasks are disabled, not deleted. Settings live in `.claude/night-factory.json`:
 
 ```json
 {"labels": {"queue": "night", "pr": "night-pr", "blocked": "night-blocked", "question": "night-question"},
  "maxIssues": 2, "implementationRounds": 3,
- "merge": {"enabled": true, "method": "squash"}, "triage": {"maxIssues": 20},
+ "merge": {"enabled": true, "method": "squash"}, "triage": {"enabled": true, "maxIssues": 20},
  "review": {"rounds": 5, "reviewer": "chatgpt-codex-connector[bot]", "request": "@codex review", "waitMinutes": 30},
  "cutoff": "07:00", "verify": ["npm test"], "rules": ["No writes to real hardware."]}
 ```

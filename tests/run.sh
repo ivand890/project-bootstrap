@@ -437,11 +437,12 @@ check "night-factory leaves existing labels alone" '! grep -q "label create" "$G
 before="$(cat "$c")"; out="$(GH_LABELS='[{"name":"overnight"},{"name":"night-pr"},{"name":"night-blocked"},{"name":"night-question"}]' bash "$N" "$d")"
 check "night-factory is idempotent" '[ "$(cat "$c")" = "$before" ] && grep -q "STATUS:unchanged:config" <<< "$out"' "$out"
 
-jq '.merge.enabled = false' "$c" > "$d/s" && mv "$d/s" "$c"; out="$(bash "$N" "$d" --no-labels)"
+jq '.merge.enabled = false | .triage.enabled = false' "$c" > "$d/s" && mv "$d/s" "$c"; out="$(bash "$N" "$d" --no-labels)"
+check "night-factory config can turn triage off" 'grep -q "STATUS:skipped:triage" <<< "$out" && ! grep -q "^TRIAGE_\|^ANSWERS_" <<< "$out"' "$out"
 check "night-factory config can turn merging off" 'grep -q "STATUS:merge:off" <<< "$out" && grep -q "^PROMPT=.*Never merge" <<< "$out"' "$out"
-jq '.review.request = "please merge this\nnow" | .maxIssues = 99 | .merge.method = "force"' "$c" > "$d/s" && mv "$d/s" "$c"
+jq '.review.request = "please merge this\nnow" | .maxIssues = 99 | .merge.method = "force" | .triage.enabled = "no"' "$c" > "$d/s" && mv "$d/s" "$c"
 before="$(cat "$c")"; out="$(bash "$N" "$d")"
-check "night-factory rejects out-of-range values" 'grep -q "STATUS:blocked:config_invalid maxIssues,review,merge" <<< "$out" && [ "$(cat "$c")" = "$before" ] && ! grep -q "^PROMPT=" <<< "$out"' "$out"
+check "night-factory rejects out-of-range values" 'grep -q "STATUS:blocked:config_invalid maxIssues,review,merge,triage" <<< "$out" && [ "$(cat "$c")" = "$before" ] && ! grep -q "^PROMPT=" <<< "$out"' "$out"
 jq -n '{labels: {queue: "night", pr: "NIGHT"}}' > "$c"; out="$(bash "$N" "$d")"
 check "night-factory rejects labels that differ only in case" 'grep -q "STATUS:blocked:config_invalid labels" <<< "$out"' "$out"
 printf 'not json\n' > "$c"; out="$(bash "$N" "$d")"
@@ -457,7 +458,7 @@ d="$(new nf-noremote)"; git -C "$d" init -q; : > "$GH_LOG"; out="$(bash "$N" "$d
 check "night-factory needs a GitHub remote for labels" 'grep -q "STATUS:hint:no_github_remote" <<< "$out" && [ ! -s "$GH_LOG" ]' "$out"
 check "night-factory refuses the home directory" '! bash "$N" "$HOME" >/dev/null 2>&1'
 check "night-factory rejects a bad time" '! bash "$N" "$d" --time 25:00 >/dev/null 2>&1 && ! bash "$N" "$d" --time 7pm >/dev/null 2>&1'
-check "night-factory skill keeps its hard limits" "grep -q 'Never \`--admin\`' '$REPO/skills/night-factory/SKILL.md' && grep -q 'when the scheduled prompt grants merging' '$REPO/skills/night-factory/SKILL.md' && grep -q 'named in the scheduled prompt' '$REPO/skills/night-factory/SKILL.md' && grep -q 'Do not revert' '$REPO/skills/night-factory/SKILL.md' && grep -q 'review deadline for pull request' '$REPO/skills/night-factory/SKILL.md' && grep -q 'remove \`labels.queue\`, add \`labels.blocked\`' '$REPO/skills/night-factory/SKILL.md' && grep -q 'codex-review-state:v1' '$REPO/skills/night-factory/SKILL.md' && grep -q 'origin/<default>..HEAD' '$REPO/skills/night-factory/SKILL.md' && grep -q 'can only restrict' '$REPO/skills/night-factory/SKILL.md' && grep -q 'origin/<default>:.claude/night-factory.json' '$REPO/skills/night-factory/SKILL.md'"
+check "night-factory skill keeps its hard limits" "grep -q 'Never \`--admin\`' '$REPO/skills/night-factory/SKILL.md' && grep -q 'when the scheduled prompt grants merging' '$REPO/skills/night-factory/SKILL.md' && grep -q 'named in the scheduled prompt' '$REPO/skills/night-factory/SKILL.md' && grep -q 'Do not revert' '$REPO/skills/night-factory/SKILL.md' && grep -q 'enabled: false' '$REPO/skills/night-factory/SKILL.md' && grep -q 'review deadline for pull request' '$REPO/skills/night-factory/SKILL.md' && grep -q 'remove \`labels.queue\`, add \`labels.blocked\`' '$REPO/skills/night-factory/SKILL.md' && grep -q 'codex-review-state:v1' '$REPO/skills/night-factory/SKILL.md' && grep -q 'origin/<default>..HEAD' '$REPO/skills/night-factory/SKILL.md' && grep -q 'can only restrict' '$REPO/skills/night-factory/SKILL.md' && grep -q 'origin/<default>:.claude/night-factory.json' '$REPO/skills/night-factory/SKILL.md'"
 check "install.sh ships every skill" 'for s in "$REPO"/skills/*/; do grep -q "$(basename "$s")" "$REPO/install.sh" || exit 1; done'
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
