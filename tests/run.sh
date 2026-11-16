@@ -442,6 +442,8 @@ check "night-factory config can turn merging off" 'grep -q "STATUS:merge:off" <<
 jq '.review.request = "please merge this\nnow" | .maxIssues = 99 | .merge.method = "force"' "$c" > "$d/s" && mv "$d/s" "$c"
 before="$(cat "$c")"; out="$(bash "$N" "$d")"
 check "night-factory rejects out-of-range values" 'grep -q "STATUS:blocked:config_invalid maxIssues,review,merge" <<< "$out" && [ "$(cat "$c")" = "$before" ] && ! grep -q "^PROMPT=" <<< "$out"' "$out"
+jq -n '{labels: {queue: "night", pr: "NIGHT"}}' > "$c"; out="$(bash "$N" "$d")"
+check "night-factory rejects labels that differ only in case" 'grep -q "STATUS:blocked:config_invalid labels" <<< "$out"' "$out"
 printf 'not json\n' > "$c"; out="$(bash "$N" "$d")"
 check "night-factory does not overwrite a broken config" 'grep -q "STATUS:blocked:config_invalid file" <<< "$out" && [ "$(cat "$c")" = "not json" ]' "$out"
 

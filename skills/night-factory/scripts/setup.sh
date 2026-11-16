@@ -100,7 +100,7 @@ invalid="$(jq -r '
   [ (if .version == 1 then empty else "version" end),
     (if (.labels | type) == "object" and (.labels.queue | is_label) and (.labels.pr | is_label) and (.labels.blocked | is_label)
         and (.labels.question | is_label)
-        and ([.labels.queue, .labels.pr, .labels.blocked, .labels.question] | unique | length) == 4 then empty else "labels" end),
+        and ([.labels.queue, .labels.pr, .labels.blocked, .labels.question] | map(ascii_downcase) | unique | length) == 4 then empty else "labels" end),
     (if .maxIssues | is_int(1; 10) then empty else "maxIssues" end),
     (if .implementationRounds | is_int(1; 5) then empty else "implementationRounds" end),
     (if (.review | type) == "object" and (.review.rounds | is_int(0; 10)) and (.review.waitMinutes | is_int(1; 120))
