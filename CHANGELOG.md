@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New `night-factory` skill (draft), for the `orchestrated` profile: a scheduled nightly run that takes GitHub issues from a labelled queue, delegates them to Codex in worktrees, verifies them, opens draft pull requests and works through the automatic review for a configurable number of rounds. A pull request that passes verification, review and checks is merged (`--no-merge` or `merge.enabled: false` keeps drafts). A second scheduled task triages open issues written by named authors: ready ones go into the queue, the rest get a question label and a comment, and a short pass before the run picks up the day's answers. Per-project settings live in `.claude/night-factory.json`; the standing authorization lives in the scheduled prompt, so repository text cannot widen it.
+
 ## 1.1.0
 
 - Deny rules cover the usual `.env` stage files (`.env.development`, `.env.test`, `.env.staging`, `.env.prod`, …), not only `.env.production`. Example files stay readable.

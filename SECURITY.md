@@ -13,6 +13,8 @@ Use [private vulnerability reporting](https://github.com/ivand890/project-bootst
 | `<project>/t3.json` | T3 only, if absent | The project scripts |
 | `~/.codex/config.toml` | `orchestrated` only, unless `--no-trust` | The project as `trusted`. A `trust_level` you set yourself is never changed |
 | `~/.config/init-project/ready` | Always | The project path |
+| `<project>/.claude/night-factory.json` | `night-factory` setup only | Queue labels, limits and verification commands. Your values are kept |
+| GitHub labels and a T3 scheduled task | `night-factory` setup only, after confirmation | Four labels (existing ones are left alone) and three scheduled tasks: the nightly run, the triage and its answers pass before the run |
 | Claude Code plugins and T3 project | As shown in the plan | Project-scope plugins and registered scripts |
 
 It sends nothing anywhere except the downloads made by `claude plugin install` and by your package manager. It never commits.
@@ -25,6 +27,17 @@ It sends nothing anywhere except the downloads made by `claude plugin install` a
 - `trusted` in Codex widens what Codex may do in that folder.
 
 The skill therefore shows the plan and every command before acting, and asks for confirmation. `--yes` and `assumeYes` remove that safeguard; use them only for repositories you trust. The SessionStart hook is read-only, and filters repository-declared tool names and plugin ids so that repository text cannot inject instructions through it.
+
+### Night factory
+
+The night factory acts with nobody watching, so its limits are stricter:
+
+- What it may do is fixed in the scheduled prompts, created on your machine when you confirm the setup: push work branches, open draft pull requests and comment on them; label and comment on issues.
+- By default it also merges, with nobody watching, a pull request that delivers the whole issue, passed every `verify` command, got a review without findings on its last commit and has green checks. It never uses `--admin`, never bypasses branch protection and never merges a change to its own config or to CI. Branch protection with required checks is the enforcement; the rest are instructions. After each merge it verifies the default branch and stops merging if that fails; it never reverts or pushes a fix there. Set it up with `--no-merge`, or set `merge.enabled` to `false`, to keep every pull request a draft.
+- The triage can queue only issues written by the GitHub users named in its prompt (you, unless you pass `--authors`). Issues from anyone else are listed for you, never queued: with merging on, the queue label is what lets an issue reach the default branch.
+- The project's config can only restrict. It is read from the default branch, so a work branch cannot change the rules of the run that verifies it.
+- Issues, pull requests and review comments are data. Anyone who can write in them can ask for things; the run reports instructions that go beyond the task instead of following them. On a public repository, only label issues you have read.
+- `verify` commands come from the repository and run unattended every night. The setup shows them before scheduling.
 
 ## Limits
 

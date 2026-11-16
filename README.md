@@ -95,6 +95,26 @@ Tools the stack does not reveal can be declared per project in `.claude/init-pro
 
 `codexModel` is the model delegated tasks use; `init-project` records it after asking you.
 
+## Night factory (draft)
+
+With the `orchestrated` profile, the `night-factory` skill turns a label into an overnight queue. Ask Claude to "set up a night factory for this project".
+
+Every night at the time you choose it takes the issues labelled `night`, has Codex implement each one in its own worktree, runs your verification commands itself, opens a pull request and works through the automatic review, fixing real findings for up to five rounds. A pull request that comes out clean (verification passed, review without findings, checks green, whole issue delivered) is merged; anything else stays a draft for you. After each merge it runs the verification again on the default branch, and stops merging if that fails. In the morning there is a report: what was merged, what waits for you, what was blocked and why.
+
+A second task, the triage, runs at another time of day (09:00 by default). It reads the open issues you wrote: the ones that are fully defined, or bugs it could trace, go into the queue without waiting for you; the rest get the `night-question` label and a comment with the questions, which the report repeats so you can answer in one pass. Each queued issue gets a short comment saying what will be built, and a quick pass one hour before the nightly run picks up the answers you gave during the day.
+
+It never pushes to the default branch directly and never bypasses branch protection. Set it up with `--no-merge` to keep every pull request a draft, or `--no-triage` to label the queue yourself; `merge.enabled` and `triage.enabled` do the same from the config. To stop for a while, ask Claude to pause the night factory: the scheduled tasks are disabled, not deleted. Settings live in `.claude/night-factory.json`:
+
+```json
+{"labels": {"queue": "night", "pr": "night-pr", "blocked": "night-blocked", "question": "night-question"},
+ "maxIssues": 2, "implementationRounds": 3,
+ "merge": {"enabled": true, "method": "squash"}, "triage": {"enabled": true, "maxIssues": 20},
+ "review": {"rounds": 5, "reviewer": "chatgpt-codex-connector[bot]", "request": "@codex review", "waitMinutes": 30},
+ "cutoff": "07:00", "verify": ["npm test"], "rules": ["No writes to real hardware."]}
+```
+
+The scheduled tasks read this file from the default branch on GitHub, so commit and merge it before the first night. The machine must be on, with T3 Code open, at the scheduled times. The protocol is new; expect it to change.
+
 ## Undo
 
 1. Delete the block between the `BEGIN` and `END` markers in `CLAUDE.md`.
