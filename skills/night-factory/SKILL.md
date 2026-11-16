@@ -76,7 +76,7 @@ Trivial documentation may be done directly in a worktree, without delegating.
 
 ### 3. Delegate
 
-One Codex task per issue, in parallel, `isolation: "worktree"`, model and `reasoningEffort` as in `delegate-codex`. T3 creates the worktree from the main checkout's current commit, which may be a feature branch with the user's unfinished work. So every brief starts with: `git fetch origin`, then `git switch -c night/<issue>-<slug> origin/<default>`, before touching anything; the main checkout is not moved. The brief copies the acceptance criteria from the issue and includes the project's limits and every `rules` entry. `clientRequestId`: `night-<issue>-r<N>-<YYYYMMDD>`. End the turn; T3 wakes the thread. No polling.
+One Codex task per issue, in parallel, `isolation: "worktree"`, model and `reasoningEffort` as in `delegate-codex`. T3 creates the worktree from the main checkout's current commit, which may be a feature branch with the user's unfinished work. So every brief starts with: `git fetch origin`, then `git switch -c night/<issue>-<slug> origin/<default>`, then the project's install script again (T3 ran it for the commit the worktree was created from, and the lockfile may differ on the default branch), all before touching anything; the main checkout is not moved. The brief copies the acceptance criteria from the issue and includes the project's limits and every `rules` entry. `clientRequestId`: `night-<issue>-r<N>-<YYYYMMDD>`. End the turn; T3 wakes the thread. No polling.
 
 ### 4. Verify
 
