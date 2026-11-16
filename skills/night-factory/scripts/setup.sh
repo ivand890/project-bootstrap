@@ -132,6 +132,21 @@ else
 fi
 [ "$(jq '.verify | length' <<< "$merged")" != 0 ] || say "STATUS:hint:no_verify_commands"
 
+# The scheduled tasks read the config from the default branch on origin, never from a
+# checkout. Compare with what was last fetched; this script does not touch the network.
+default_ref="$(git -C "$DIR" symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null || true)"
+if [ -z "$default_ref" ]; then
+  for b in main master; do
+    if git -C "$DIR" rev-parse -q --verify "refs/remotes/origin/$b" >/dev/null 2>&1; then default_ref="refs/remotes/origin/$b"; break; fi
+  done
+fi
+published=""
+[ -z "$default_ref" ] || published="$(git -C "$DIR" show "$default_ref:.claude/night-factory.json" 2>/dev/null | jq -cS . 2>/dev/null || true)"
+if [ "$published" != "$(jq -cS . <<< "$merged")" ]; then
+  say "The config is not on the default branch of origin (as last fetched); the scheduled tasks stop until it is."
+  say "STATUS:hint:config_not_published"
+fi
+
 # --- 3. GitHub labels ----------------------------------------------------------
 label_desc() {
   case "$DOC_LANG:$1" in

@@ -111,7 +111,7 @@ It never pushes to the default branch directly and never bypasses branch protect
  "cutoff": "07:00", "verify": ["npm test"], "rules": ["No writes to real hardware."]}
 ```
 
-The machine must be on, with T3 Code open, at the scheduled times. The protocol is new; expect it to change.
+The scheduled tasks read this file from the default branch on GitHub, so commit and merge it before the first night. The machine must be on, with T3 Code open, at the scheduled times. The protocol is new; expect it to change.
 
 ## Undo
 

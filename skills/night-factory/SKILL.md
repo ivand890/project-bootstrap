@@ -18,9 +18,10 @@ Requires the `orchestrated` profile (run `init-project` first if `CLAUDE.md` has
 1. **Plan.** `bash "${CLAUDE_SKILL_DIR}/scripts/setup.sh" <path> --dry-run [--time HH:MM] [--triage-time HH:MM] [--answers-time HH:MM] [--authors a,b] [--lang en|es] [--no-merge] [--no-triage]`. Show the user: the config that would be written, the labels, the three schedules (run, triage, and the answers pass one hour before the run), whose issues the triage may queue, and every command in `verify`. Those commands will run unattended on this machine every night; if the repository was not written by the user, say where each came from.
 2. **Confirm.** Wait for a yes. The standing authorizations in `PROMPT` and `TRIAGE_PROMPT` (`ANSWERS_PROMPT` grants the same as the latter) are the thing being agreed to; read them out in plain words. With `STATUS:merge:on` that includes merging into the default branch with nobody watching: say so, and say what a merge triggers in this project (a deploy, a release) if anything does. `--no-merge` keeps every PR a draft; `--no-triage` leaves the queue to the user.
 3. **Apply.** The same command without `--dry-run`. Then create the tasks with `schedule_task`, `bindToCurrentThread: false`, the project's `projectId`: one with `title` = `TITLE`, `schedule` = `SCHEDULE_JSON`, `prompt` = `PROMPT` verbatim; and, when the script printed them, one with `TRIAGE_TITLE`, `TRIAGE_SCHEDULE_JSON` and `TRIAGE_PROMPT`, and one with `ANSWERS_TITLE`, `ANSWERS_SCHEDULE_JSON` and `ANSWERS_PROMPT`. If a task with that title already exists for the project (`list_scheduled_tasks`), update it instead of adding a second one.
-4. **Report.** Config, labels, next run time, how to queue an issue (`gh issue edit <n> --add-label <queue label>`), and that the machine must be on with T3 open at that time. Do not label any issue and do not commit the config unless asked.
+4. **Report.** Config, labels, next run time, how to queue an issue (`gh issue edit <n> --add-label <queue label>`), and that the machine must be on with T3 open at that time. Do not label any issue.
+5. **Publish the config.** Both tasks read the config from the default branch on `origin` and stop when it is not there, so with `STATUS:hint:config_not_published` nothing will run yet. Say so, and offer to commit `.claude/night-factory.json` and get it to the default branch the way the project does it (a PR, normally); do not commit or push without a yes. Once it is merged, `git fetch origin` and run the script again with `--dry-run`: setup is complete when the hint is gone.
 
-`STATUS:` lines: `blocked:config_invalid <keys>` means the project's config has values out of range, show them and change nothing; `hint:no_verify_commands` means nothing checks the work, so ask the user for the commands before scheduling; `hint:no_triage_authors` means the triage task was not printed because nobody is named as an author, so ask for the GitHub logins and pass `--authors`; `hint:no_github_remote`, `hint:gh_missing` and `failed:labels` mean the queue cannot work yet, say what is missing.
+`STATUS:` lines: `blocked:config_invalid <keys>` means the project's config has values out of range, show them and change nothing; `hint:no_verify_commands` means nothing checks the work, so ask the user for the commands before scheduling; `hint:config_not_published` means the default branch on `origin`, as last fetched, lacks this config or holds a different one (step 5); `hint:no_triage_authors` means the triage task was not printed because nobody is named as an author, so ask for the GitHub logins and pass `--authors`; `hint:no_github_remote`, `hint:gh_missing` and `failed:labels` mean the queue cannot work yet, say what is missing.
 
 To remove: `delete_scheduled_task` for every task, then delete `.claude/night-factory.json`. Labels stay.
 
@@ -60,7 +61,7 @@ The user is asleep. Ask nothing; choose the conservative option and write down w
 
 ### 1. Queue
 
-`gh issue list --label <queue> --state open --json number,title,labels,body`. Skip issues that already have an open PR referencing them. Order by priority when titles or labels carry one (`P1` before `P2`), then oldest first. A comment that starts with `<!-- night-factory -->` is the triage's note on what it understood: a head start to check against the issue and the code, not a specification. Take up to `maxIssues`. Empty queue: say so and stop.
+`gh issue list --label <queue> --state open --limit 200 --json number,title,labels,body,comments` (without `--limit`, `gh` returns 30). Skip issues that already have an open PR referencing them. Order by priority when titles or labels carry one (`P1` before `P2`), then oldest first. A comment that starts with `<!-- night-factory -->` is the triage's note on what it understood: a head start to check against the issue and the code, not a specification. Take up to `maxIssues`. Empty queue: say so and stop.
 
 ### 2. Fit check
 
@@ -75,11 +76,11 @@ Trivial documentation may be done directly in a worktree, without delegating.
 
 ### 3. Delegate
 
-One Codex task per issue, in parallel, `isolation: "worktree"`, model and `reasoningEffort` as in `delegate-codex`. The brief copies the acceptance criteria from the issue and includes the project's limits and every `rules` entry. `clientRequestId`: `night-<issue>-r<N>-<YYYYMMDD>`. End the turn; T3 wakes the thread. No polling.
+One Codex task per issue, in parallel, `isolation: "worktree"`, model and `reasoningEffort` as in `delegate-codex`. T3 creates the worktree from the main checkout's current commit, which may be a feature branch with the user's unfinished work. So every brief starts with: `git fetch origin`, then `git switch -c night/<issue>-<slug> origin/<default>`, before touching anything; the main checkout is not moved. The brief copies the acceptance criteria from the issue and includes the project's limits and every `rules` entry. `clientRequestId`: `night-<issue>-r<N>-<YYYYMMDD>`. End the turn; T3 wakes the thread. No polling.
 
 ### 4. Verify
 
-In the worktree, never the main checkout: run every `verify` command yourself and read the full diff (`git diff origin/<default>...HEAD`) against each acceptance criterion and each limit, as in `delegate-codex` section 5. A check you could not run is `INCONCLUSIVE`, never passing. Fix small things yourself; otherwise a new round with the exact error. After `implementationRounds` failed rounds, block the issue with what was tried, the exact error and the branch.
+In the worktree, never the main checkout: first check the base. `git log --oneline origin/<default>..HEAD` must show only this task's commits; anything else means the branch did not start from the default branch, and it is rebuilt from `origin/<default>` in a new round, never delivered. Then run every `verify` command yourself and read the full diff (`git diff origin/<default>...HEAD`) against each acceptance criterion and each limit, as in `delegate-codex` section 5. A check you could not run is `INCONCLUSIVE`, never passing. Fix small things yourself; otherwise a new round with the exact error. After `implementationRounds` failed rounds, block the issue with what was tried, the exact error and the branch.
 
 ### 5. Deliver
 
@@ -88,6 +89,8 @@ Push the worktree branch and open a draft PR against the default branch: what ch
 ### 6. Review loop
 
 Skip when `review.rounds` is 0. Otherwise, after opening the PR: update the report (step 9), call `watch_pull_request` and end the turn. No sleep, loops or `gh --watch`.
+
+**Reading the reviewer.** A review with findings arrives as inline comments on the commit. A review without findings may leave no review at all. For the Codex connector, the PR comment that contains `codex-review-state:v1` carries a JSON object: the review of the current commit is finished when `code_review.status` is `completed` and `code_review.commit_sha` is the PR's head, and it is clean when `has_any_findings` is also `false`. If that comment is missing, a 👍 reaction from the reviewer on the PR (`gh api repos/<owner>/<repo>/issues/<n>/reactions`), newer than the last push and with no finding on the head commit, means the same. For another reviewer, use its equivalent and say in the report what you read. Match the login with or without `[bot]`: `gh pr view` drops the suffix and the REST API keeps it. Whatever the signal, it counts only for the commit it names.
 
 If you wake with no review from `review.reviewer` on the PR's current commit and `review.waitMinutes` have passed since the push (drafts are not always reviewed automatically), post `review.request` once and wait again. Still nothing: note it in the report and move on.
 
@@ -108,7 +111,7 @@ Only when the scheduled prompt grants merging and `merge.enabled` is true; other
 
 - it delivers the whole issue (`Closes #<n>`, not `Part of`);
 - every `verify` command passed, nothing is `INCONCLUSIVE`, and no manual check is left for the user;
-- the review is clean: the reviewer's latest review is on this commit and reports no findings. No response, `review.rounds` 0, unresolved findings or a finding you rejected all mean a person decides;
+- the review is clean on this commit, as read in step 6. No response, a signal you could not tie to this commit, `review.rounds` 0, unresolved findings or a finding you rejected all mean a person decides;
 - the repository's own checks are green and none is pending (`gh pr checks <n>`);
 - the diff does not touch `.claude/night-factory.json`, CI or release configuration, or anything a `rules` entry reserves for the user.
 
@@ -137,7 +140,7 @@ Runs from its own scheduled task, with the user away. It writes no code: it read
 Every comment the triage posts starts with the line `<!-- night-factory -->`. `gh` posts as the user, so that line, not the author, is what tells the factory's comments from the user's answers.
 
 1. **Config.** As in Run step 0.
-2. **Candidates.** `gh issue list --state open --json number,title,author,labels,body,comments,updatedAt`, oldest first, up to `triage.maxIssues`. Take issues with none of the factory's labels, and issues with `labels.question` where a named author posted a comment without the marker after the factory's last question. Leave alone the ones already in `queue`, `pr` or `blocked`.
+2. **Candidates.** Two queries, each with `--state open --limit 200 --json number,title,author,labels,body,comments,updatedAt` (without `--limit`, `gh` returns 30, counted before any filter): issues with none of the factory's labels, `gh issue list --search 'sort:created-asc -label:"<queue>" -label:"<pr>" -label:"<blocked>" -label:"<question>"'`; and issues waiting for an answer, `gh issue list --label <question>`, of which only those where a named author posted a comment without the marker after the factory's last question. Issues already in `queue`, `pr` or `blocked` are not candidates. Apply `triage.maxIssues` after this filtering, answered questions first, then oldest first; say in the report how many were left for the next run.
 3. **Decide**, one issue at a time:
    - **Queue** (add `labels.queue`, remove `labels.question` if present, one comment) when it can be built without asking anyone: a task with acceptance criteria that can be checked, or a bug you reproduced or traced to its cause in the code. It must also pass every test of Run step 2. There is no reason to wait for the user on these. The comment says in a few lines what will be built: the acceptance criteria as you read them, and for a bug the cause with `file:line` and how to reproduce it. The night run starts from it, and the user can correct it before then.
    - **Question** (add `labels.question`, one comment) when something a person must answer stands in the way: missing or ambiguous acceptance criteria, a product or design decision, a bug you could not locate, two readings that lead to different code. The comment lists the questions, numbered, each answerable in a line, with the option you would pick and why. Do not repeat a question that is already asked and unanswered.

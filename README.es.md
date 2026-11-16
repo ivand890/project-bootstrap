@@ -111,7 +111,7 @@ Nunca sube directamente a la rama principal ni se salta la protección de ramas.
  "cutoff": "07:00", "verify": ["npm test"], "rules": ["No escribir en hardware real."]}
 ```
 
-La máquina debe estar encendida, con T3 Code abierto, a las horas programadas. El protocolo es nuevo y puede cambiar.
+Las tareas programadas leen este archivo desde la rama principal en GitHub, así que haz commit y mergéalo antes de la primera noche. La máquina debe estar encendida, con T3 Code abierto, a las horas programadas. El protocolo es nuevo y puede cambiar.
 
 ## Deshacer
 

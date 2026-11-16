@@ -386,6 +386,10 @@ c="$d/.claude/night-factory.json"
 check "night-factory writes defaults" 'jq -e ".version == 1 and .labels.queue == \"night\" and .maxIssues == 2 and .review.rounds == 5 and .cutoff == \"07:00\"" "$c" >/dev/null' "$out"
 check "night-factory verify comes from the stack" 'jq -e ".verify | length == 2 and any(.[]; test(\"test\")) and any(.[]; test(\"lint\"))" "$c" >/dev/null' "$(jq -c .verify "$c")"
 check "night-factory creates the four labels" '[ "$(grep -c "^label create" "$GH_LOG")" = 4 ] && grep -q "STATUS:changed:labels" <<< "$out"' "$(cat "$GH_LOG")"
+check "night-factory says the config is not published yet" 'grep -q "STATUS:hint:config_not_published" <<< "$out"' "$out"
+git -C "$d" add -A; git -C "$d" -c user.name=t -c user.email=t@t commit -qm config; git -C "$d" update-ref refs/remotes/origin/main HEAD
+pub="$(bash "$N" "$d" --no-labels)"
+check "night-factory sees the config on the default branch" '! grep -q "config_not_published" <<< "$pub"' "$pub"
 check "night-factory prints the schedule" 'grep -qxF "SCHEDULE_JSON={\"type\":\"fixed_time\",\"timeOfDay\":\"22:15\"}" <<< "$out"' "$out"
 check "night-factory prompt carries the path and the limits" 'grep -q "^PROMPT=Night factory run for $d\. " <<< "$out" && grep -q "^PROMPT=.*never bypass branch protection" <<< "$out" && grep -q "STATUS:merge:on" <<< "$out"' "$out"
 check "night-factory prints the triage task" 'grep -qxF "TRIAGE_SCHEDULE_JSON={\"type\":\"fixed_time\",\"timeOfDay\":\"09:00\"}" <<< "$out" && grep -q "^TRIAGE_PROMPT=Night factory triage for $d\. .*written by these GitHub users may receive the queue label: octo\. " <<< "$out"' "$out"
@@ -430,7 +434,7 @@ d="$(new nf-noremote)"; git -C "$d" init -q; : > "$GH_LOG"; out="$(bash "$N" "$d
 check "night-factory needs a GitHub remote for labels" 'grep -q "STATUS:hint:no_github_remote" <<< "$out" && [ ! -s "$GH_LOG" ]' "$out"
 check "night-factory refuses the home directory" '! bash "$N" "$HOME" >/dev/null 2>&1'
 check "night-factory rejects a bad time" '! bash "$N" "$d" --time 25:00 >/dev/null 2>&1 && ! bash "$N" "$d" --time 7pm >/dev/null 2>&1'
-check "night-factory skill keeps its hard limits" "grep -q 'Never \`--admin\`' '$REPO/skills/night-factory/SKILL.md' && grep -q 'when the scheduled prompt grants merging' '$REPO/skills/night-factory/SKILL.md' && grep -q 'named in the scheduled prompt' '$REPO/skills/night-factory/SKILL.md' && grep -q 'Do not revert' '$REPO/skills/night-factory/SKILL.md' && grep -q 'can only restrict' '$REPO/skills/night-factory/SKILL.md' && grep -q 'origin/<default>:.claude/night-factory.json' '$REPO/skills/night-factory/SKILL.md'"
+check "night-factory skill keeps its hard limits" "grep -q 'Never \`--admin\`' '$REPO/skills/night-factory/SKILL.md' && grep -q 'when the scheduled prompt grants merging' '$REPO/skills/night-factory/SKILL.md' && grep -q 'named in the scheduled prompt' '$REPO/skills/night-factory/SKILL.md' && grep -q 'Do not revert' '$REPO/skills/night-factory/SKILL.md' && grep -q 'codex-review-state:v1' '$REPO/skills/night-factory/SKILL.md' && grep -q 'origin/<default>..HEAD' '$REPO/skills/night-factory/SKILL.md' && grep -q 'can only restrict' '$REPO/skills/night-factory/SKILL.md' && grep -q 'origin/<default>:.claude/night-factory.json' '$REPO/skills/night-factory/SKILL.md'"
 check "install.sh ships every skill" 'for s in "$REPO"/skills/*/; do grep -q "$(basename "$s")" "$REPO/install.sh" || exit 1; done'
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
