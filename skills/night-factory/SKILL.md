@@ -65,7 +65,7 @@ The user is asleep. Ask nothing; choose the conservative option and write down w
 
 ### 2. Fit check
 
-The label says somebody judged the issue ready; check it against the code anyway. Read the issue and the code it touches. Block it (add `labels.blocked`, comment with the reason and a proposed plan) when it:
+The label says somebody judged the issue ready; check it against the code anyway. Read the issue and the code it touches. Blocking an issue, here and in step 4, means: remove `labels.queue`, add `labels.blocked`, and comment with the reason and a proposed plan. Without the removal it would be picked again every night and take the place of an issue that can be built. Block it when it:
 
 - depends on an open issue whose work is not on the default branch;
 - needs private data, credentials, network services or real hardware to be verified;
