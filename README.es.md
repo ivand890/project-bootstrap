@@ -97,18 +97,21 @@ Las herramientas que el stack no delata se declaran por proyecto en `.claude/ini
 
 Con el perfil `orchestrated`, la skill `night-factory` convierte una etiqueta en una cola de trabajo nocturno. Pídele a Claude "monta una fábrica nocturna en este proyecto".
 
-Cada noche, a la hora que elijas, toma las issues con la etiqueta `nocturna`, hace que Codex implemente cada una en su propio worktree, corre él mismo tus comandos de verificación, abre un pull request en **borrador** y atiende la revisión automática, corrigiendo los hallazgos reales hasta cinco rondas. Por la mañana hay un reporte: qué tiene pull request, qué quedó bloqueado y por qué.
+Cada noche, a la hora que elijas, toma las issues con la etiqueta `nocturna`, hace que Codex implemente cada una en su propio worktree, corre él mismo tus comandos de verificación, abre un pull request y atiende la revisión automática, corrigiendo los hallazgos reales hasta cinco rondas. Un pull request que sale limpio (verificación aprobada, revisión sin hallazgos, checks en verde, issue completa) se mergea; cualquier otro queda en borrador para ti. Después de cada merge vuelve a correr la verificación sobre la rama principal, y deja de mergear si falla. Por la mañana hay un reporte: qué se mergeó, qué te espera, qué quedó bloqueado y por qué.
 
-Nunca hace merge, nunca sube a la rama principal y nunca marca un pull request como listo. La configuración vive en `.claude/night-factory.json`:
+Una segunda tarea, el triage, corre a otra hora (09:00 por defecto). Lee las issues abiertas que escribiste: las que están completamente definidas, o los bugs que pudo rastrear, entran a la cola sin esperarte; las demás reciben la etiqueta `nocturna-pregunta` y un comentario con las preguntas, que el reporte repite para que respondas de una sola vez. Cada issue encolada recibe un comentario breve con lo que se va a construir, y una pasada rápida una hora antes de la corrida nocturna recoge las respuestas que diste durante el día.
+
+Nunca sube directamente a la rama principal ni se salta la protección de ramas. Con `--no-merge` todos los pull requests quedan en borrador; con `--no-triage` etiquetas la cola tú. La configuración vive en `.claude/night-factory.json`:
 
 ```json
-{"labels": {"queue": "nocturna", "pr": "nocturna-pr", "blocked": "nocturna-bloqueada"},
+{"labels": {"queue": "nocturna", "pr": "nocturna-pr", "blocked": "nocturna-bloqueada", "question": "nocturna-pregunta"},
  "maxIssues": 2, "implementationRounds": 3,
+ "merge": {"enabled": true, "method": "squash"}, "triage": {"maxIssues": 20},
  "review": {"rounds": 5, "reviewer": "chatgpt-codex-connector[bot]", "request": "@codex review", "waitMinutes": 10},
  "cutoff": "07:00", "verify": ["npm test"], "rules": ["No escribir en hardware real."]}
 ```
 
-La máquina debe estar encendida, con T3 Code abierto, a la hora programada. El protocolo es nuevo y puede cambiar.
+La máquina debe estar encendida, con T3 Code abierto, a las horas programadas. El protocolo es nuevo y puede cambiar.
 
 ## Deshacer
 
