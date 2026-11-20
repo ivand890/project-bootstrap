@@ -73,7 +73,7 @@ The label says somebody judged the issue ready; check it against the code anyway
 - depends on an open issue whose work is not on the default branch;
 - needs private data, credentials, network services or real hardware to be verified;
 - needs human judgement (visual comparison, product decisions the docs do not settle);
-- would take more than three Codex tasks, sized as `delegate-codex` sizes them. If it splits cleanly, do the first coherent part and leave what remains in the issue.
+- would take more than three Codex tasks, sized as `delegate-codex` sizes them. If it splits cleanly, do the first coherent part and leave what remains in the issue. A coherent part stands on its own on the default branch: its own tests, no dead code waiting for a later part, and existing behaviour unchanged except where the part says so. Parts are built in order, one PR at a time per issue, each from the default branch after the previous part merged.
 
 Trivial documentation may be done directly in a worktree, without delegating.
 
@@ -117,7 +117,7 @@ Stop when the reviewer reports no findings on the current commit (the review is 
 
 Only when the scheduled prompt grants merging and `merge.enabled` is true; otherwise every PR stays a draft. An issue in the queue needs no further confirmation from the user, but the PR must have earned it. Merge when all of these hold on the PR's current commit:
 
-- it delivers the whole issue (`Closes #<n>`, not `Part of`);
+- it delivers the whole issue (`Closes #<n>`), or a coherent part (`Part of #<n>`, step 2) whose remaining work is written in the issue. Merging a part early is what lets the next part, and other issues that touch the same code, start from the default branch instead of stacking on a draft;
 - every `verify` command passed, nothing is `INCONCLUSIVE`, and no manual check is left for the user;
 - the review is clean on this commit, as read in step 6. No response, a signal you could not tie to this commit, `review.rounds` 0, unresolved findings or a finding you rejected all mean a person decides;
 - the repository's own checks are green and none is pending (`gh pr checks <n>`);
@@ -127,7 +127,7 @@ Then `gh pr ready <n>` and `gh pr merge <n> --<merge.method> --match-head-commit
 
 A command that succeeds is not yet a merge: with a merge queue, `gh pr merge` only enqueues the PR. Confirm with `gh pr view <n> --json state,mergeCommit` that the state is `MERGED`. If it is not, keep the watch on the PR, end the turn, and start neither the next merge nor anything below until GitHub reports the merge; a PR the queue rejects stays as it is and goes in the report.
 
-After each merge: check the issue closed, remove `labels.pr` from it, `git fetch origin`, then run every `verify` command on the new `origin/<default>` in a detached worktree (`git worktree add --detach`), because two PRs that pass alone can fail together. A worktree made by hand has no dependencies: run the project's install script in it first (the `t3.json` script with `runOnWorktreeCreate`, which T3 runs for delegated worktrees). If the install fails, the result is `INCONCLUSIVE`, not a broken branch: merge nothing more and report it as such. If a `verify` command fails, merge nothing more tonight and put it first in the report with the exact error and the commits merged tonight. Do not revert and do not push a fix to the default branch: that decision is the user's. Remove the worktree afterwards.
+After each merge: remove `labels.pr` from the issue. With `Closes`, check the issue closed. With `Part of`, the issue stays open: comment what is left, then add `labels.queue` back if the rest passes the step 2 checks (the next night builds the next part from the updated default branch), or `labels.blocked` with the reason if it does not (it needs credentials, hardware or a decision). Then `git fetch origin`, then run every `verify` command on the new `origin/<default>` in a detached worktree (`git worktree add --detach`), because two PRs that pass alone can fail together. A worktree made by hand has no dependencies: run the project's install script in it first (the `t3.json` script with `runOnWorktreeCreate`, which T3 runs for delegated worktrees). If the install fails, the result is `INCONCLUSIVE`, not a broken branch: merge nothing more and report it as such. If a `verify` command fails, merge nothing more tonight and put it first in the report with the exact error and the commits merged tonight. Do not revert and do not push a fix to the default branch: that decision is the user's. Remove the worktree afterwards.
 
 A PR that fails any condition stays a draft and the report says which condition.
 

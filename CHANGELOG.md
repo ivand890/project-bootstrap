@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `night-factory`: the night run also merges a clean pull request that delivers a self-contained part of an issue (`Part of #n`), under the same conditions as a whole issue. The issue stays open and goes back to the queue for its next part, which starts from the updated default branch; if the rest needs credentials, hardware or a decision it is blocked instead. Before, every partial delivery stayed a draft, so later parts and other issues touching the same code could not build on it.
+
 ## 1.2.0
 
 - New `night-factory` skill (draft), for the `orchestrated` profile. A scheduled nightly run takes GitHub issues from a labelled queue, delegates each to Codex in a worktree based on the default branch, runs the project's verification itself, opens a draft pull request, asks for the automatic review and fixes real findings for a configurable number of rounds.
