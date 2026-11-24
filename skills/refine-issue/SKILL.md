@@ -73,6 +73,6 @@ The issue is published. Leave out secrets, tokens, `.env` values, personal or cu
 
 ## 5. Report
 
-Short: the link, the title, what you verified and what you did not, and the open questions written out in full so the user can answer them right there. If they do, edit the issue: the answer goes into the acceptance criteria and the question is removed. Say what happens next: with a night factory, the triage reads the issue at its next run and either queues it or asks what is still open.
+Short: the link, the title, what you verified and what you did not, and the open questions written out in full so the user can answer them right there. If they do, edit the issue: the answer goes into the acceptance criteria and the question is removed. Post the answers as a comment on the issue as well: once the triage has asked, it looks for a new comment, not for an edited body, and without one the issue would wait forever. Say what happens next: with a night factory, the triage reads the issue at its next run and either queues it or asks what is still open.
 
 Then go back to what the user was doing. Start no fix unless they ask.
