@@ -115,6 +115,12 @@ Nunca sube directamente a la rama principal ni se salta la protección de ramas.
 
 Las tareas programadas leen este archivo desde la rama principal en GitHub, así que haz commit y mergéalo antes de la primera noche. La máquina debe estar encendida, con T3 Code abierto, a las horas programadas. El protocolo es nuevo y puede cambiar.
 
+## Issues listas para construir
+
+En cualquier proyecto inicializado, dile a Claude lo que encontraste: "crea una issue para el bug donde la exportación pierde la última fila, mira `export.ts`", o "abre una issue para agregar modo oscuro en la página de ajustes". La skill `refine-issue` lee el código, rastrea el bug o aterriza la feature, revisa que no exista ya una issue que lo cubra, escribe criterios de aceptación verificables y crea la issue. No toca tu árbol de trabajo y no empieza a corregir.
+
+Solo se detiene a preguntar cuando no puede saber a qué issue te refieres. Cualquier otra duda queda escrita en la issue bajo "Open questions" (o su equivalente en el idioma del repositorio), cada una con una respuesta propuesta, para que sigas trabajando. Con una fábrica nocturna, el triage toma la issue desde ahí: encola las que están listas y te pregunta por el resto.
+
 ## Deshacer
 
 1. Borra el bloque entre los marcadores `BEGIN` y `END` de `CLAUDE.md`.

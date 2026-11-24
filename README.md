@@ -115,6 +115,12 @@ It never pushes to the default branch directly and never bypasses branch protect
 
 The scheduled tasks read this file from the default branch on GitHub, so commit and merge it before the first night. The machine must be on, with T3 Code open, at the scheduled times. The protocol is new; expect it to change.
 
+## Issues that are ready to build
+
+In any initialized project, tell Claude what you found: "create an issue for the bug where the export drops the last row, see `export.ts`", or "file a feature request for dark mode in the settings page". The `refine-issue` skill reads the code, traces the bug or pins down the feature, checks that no issue covers it already, writes acceptance criteria that can be checked and files the issue. It does not touch your working tree and it does not start fixing.
+
+It stops to ask only when it cannot tell which issue you mean. Every other doubt is written into the issue under "Open questions", each with a proposed answer, so you can keep working. With a night factory, the triage picks the issue up from there: it queues the ones that are ready and asks you about the rest.
+
 ## Undo
 
 1. Delete the block between the `BEGIN` and `END` markers in `CLAUDE.md`.

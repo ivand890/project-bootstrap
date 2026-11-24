@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New `refine-issue` skill, for both profiles. "Create an issue for the bug where…" becomes an issue that can be built without the person who asked: it reads the code, traces the bug or pins down the feature, checks for duplicates, writes checkable acceptance criteria and files it with `gh`. It asks only what it cannot file without (which issue this is); every other doubt goes into the issue under "Open questions". It changes no file and starts no fix.
+- The `night-factory` triage treats the "Open questions" an issue already carries as asked, and refers to them by number instead of repeating them.
+
 ## 1.2.0
 
 - New `night-factory` skill (draft), for the `orchestrated` profile. A scheduled nightly run takes GitHub issues from a labelled queue, delegates each to Codex in a worktree based on the default branch, runs the project's verification itself, opens a draft pull request, asks for the automatic review and fixes real findings for a configurable number of rounds.
