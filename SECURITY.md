@@ -15,6 +15,7 @@ Use [private vulnerability reporting](https://github.com/ivand890/project-bootst
 | `~/.config/init-project/ready` | Always | The project path |
 | `<project>/.claude/night-factory.json` | `night-factory` setup only | Queue labels, limits and verification commands. Your values are kept |
 | GitHub labels and a T3 scheduled task | `night-factory` setup only, after confirmation | Four labels (existing ones are left alone) and three scheduled tasks: the nightly run, the triage and its answers pass before the run |
+| GitHub issues | `refine-issue`, when you ask for an issue | One issue per concern, with existing labels only. Secrets, personal data and home paths are left out of the text |
 | Claude Code plugins and T3 project | As shown in the plan | Project-scope plugins and registered scripts |
 
 It sends nothing anywhere except the downloads made by `claude plugin install` and by your package manager. It never commits.
