@@ -121,6 +121,24 @@ En cualquier proyecto inicializado, dile a Claude lo que encontraste: "crea una 
 
 Solo se detiene a preguntar cuando no puede saber a qué issue te refieres. Cualquier otra duda queda escrita en la issue bajo "Open questions" (o su equivalente en el idioma del repositorio), cada una con una respuesta propuesta, para que sigas trabajando. Con una fábrica nocturna, el triage toma la issue desde ahí: encola las que están listas y te pregunta por el resto.
 
+## Revisión por consejo
+
+En T3 Code, con más de un proveedor habilitado, pídele a Claude "que el consejo revise este spec" (o un artículo, un documento, una UI a partir de su código y capturas). La skill `council` entrega el mismo material a modelos independientes de proveedores distintos, y cada uno lo audita por su cuenta. El hilo al que se lo pediste es el mediador: verifica cada hallazgo contra el material, los une en una sola propuesta y la lleva de vuelta a los miembros hasta que la ratifican, con un máximo de tres rondas.
+
+Recibes una lista: los cambios en los que todos están de acuerdo, los puntos que quedaron en disputa con cada posición, y los hallazgos rechazados con su razón. Los hallazgos circulan sin autor, y una objeción sin evidencia del material no cambia nada, así que los miembros se ponen de acuerdo por la evidencia y no por quién lo dijo. El consejo no toca lo que revisa; aplicar la lista es una petición aparte.
+
+Por defecto sienta un miembro por proveedor (Claude Opus, GPT Astra en Codex, Gemini Neon), te dice cuáles antes de empezar y ofrece registrarlos al final. Por proyecto, en `.claude/council.json`:
+
+```json
+{"members": [
+  {"provider": "claudeAgent", "model": "<id del modelo>"},
+  {"provider": "codex", "model": "<id del modelo>", "effort": "xhigh"},
+  {"provider": "antigravity", "model": "<id del modelo>"}
+]}
+```
+
+Un consejo completo son hasta nueve tareas delegadas, y el material se envía al proveedor de cada miembro; si contiene secretos o datos personales, el consejo pregunta antes de enviar nada. Un miembro que se cuelga se cancela al vencer un plazo, así que un consejo siempre termina con un reporte. Pide "una ronda" cuando solo quieras las auditorías independientes y la síntesis del mediador.
+
 ## Deshacer
 
 1. Borra el bloque entre los marcadores `BEGIN` y `END` de `CLAUDE.md`.
