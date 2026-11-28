@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New `council` skill, for T3 Code with more than one provider enabled. Independent models from different providers (by default Claude Opus, GPT Astra on Codex and Gemini Neon) audit the same spec, paper, document or UI without seeing each other's work. The thread that was asked mediates: it checks every finding against the material, merges them into one proposal and takes it back to the members until they ratify it, for at most 3 rounds. The report lists the agreed changes, the points left in dispute with each position, and the rejected findings. The mediator files no findings of its own, and the council changes no file. Members are set per project in `.claude/council.json`.
 - New `refine-issue` skill, for both profiles. "Create an issue for the bug where…" becomes an issue that can be built without the person who asked: it reads the code, traces the bug or pins down the feature, checks for duplicates, writes checkable acceptance criteria and files it with `gh`. It asks only what it cannot file without (which issue this is); every other doubt goes into the issue under "Open questions". It changes no file and starts no fix.
 - The `night-factory` triage treats the "Open questions" an issue already carries as asked, and refers to them by number instead of repeating them.
 

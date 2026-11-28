@@ -121,6 +121,24 @@ In any initialized project, tell Claude what you found: "create an issue for the
 
 It stops to ask only when it cannot tell which issue you mean. Every other doubt is written into the issue under "Open questions", each with a proposed answer, so you can keep working. With a night factory, the triage picks the issue up from there: it queues the ones that are ready and asks you about the rest.
 
+## Council review
+
+In T3 Code with more than one provider enabled, ask Claude to "have the council review this spec" (or a paper, a document, a UI from its code and screenshots). The `council` skill gives the same material to independent models from different providers, each of which audits it alone. The thread you asked is the mediator: it checks every finding against the material, merges them into one proposal and takes it back to the members until they ratify it, for at most three rounds.
+
+You get a list: the changes everyone agreed on, the points that stayed in dispute with each position, and the findings that were rejected and why. Findings circulate without an author, and an objection without evidence from the material changes nothing, so the members agree on evidence and not on who said it. The council changes no file; applying the list is a separate request.
+
+By default it proposes one member per provider (Claude Opus, GPT Astra on Codex, Gemini Neon) and asks you before recording them. Per project, in `.claude/council.json`:
+
+```json
+{"members": [
+  {"provider": "claudeAgent", "model": "<model id>"},
+  {"provider": "codex", "model": "<model id>", "effort": "xhigh"},
+  {"provider": "antigravity", "model": "<model id>"}
+]}
+```
+
+A full council is up to nine delegated runs, and the material is sent to each member's provider. Ask for "one round" when you only want the independent audits and the mediator's merge.
+
 ## Undo
 
 1. Delete the block between the `BEGIN` and `END` markers in `CLAUDE.md`.
