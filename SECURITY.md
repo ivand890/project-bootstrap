@@ -16,7 +16,8 @@ Use [private vulnerability reporting](https://github.com/ivand890/project-bootst
 | `<project>/.claude/night-factory.json` | `night-factory` setup only | Queue labels, limits and verification commands. Your values are kept |
 | GitHub labels and a T3 scheduled task | `night-factory` setup only, after confirmation | Four labels (existing ones are left alone) and three scheduled tasks: the nightly run, the triage and its answers pass before the run |
 | GitHub issues | `refine-issue`, when you ask for an issue | One issue per concern, with existing labels only. Secrets, personal data and home paths are left out of the text |
-| `<project>/.claude/council.json` | `council`, the first time, after you confirm the members | The provider and model of each council member |
+| `<project>/.claude/council.json` | `council`, only when you say yes to recording the members | The provider and model of each council member |
+| A T3 scheduled task | `council`, while a round runs | One wake per round, so a member that hangs is noticed. It is deleted when the round ends |
 | Claude Code plugins and T3 project | As shown in the plan | Project-scope plugins and registered scripts |
 
 It sends nothing anywhere except the downloads made by `claude plugin install` and by your package manager, and what the `council` skill gives its members to review (see below). It never commits.
@@ -43,10 +44,11 @@ The night factory acts with nobody watching, so its limits are stricter:
 
 ### Council
 
-- The material under review goes to the provider of every council member, through the T3 sessions you already have with them. The skill asks first when the material holds secrets, credentials or personal data.
+- The material under review, and the context files listed with it, go to the provider of every council member, through the T3 sessions you already have with them. The skill asks first when any of them holds secrets, credentials or personal data.
+- A member may open other files in the same directory when it needs them to check a finding, and must name them. It is told never to open `.env` files, keys or credential files, or anything outside the directory.
 - Members are told to read only, and the council itself changes no file. That is an instruction: members run with your thread's permissions, in your checkout.
-- `.claude/council.json` is repository content. A member is seated only when its provider is enabled on your machine and offers the model; the file cannot add a provider.
-- The material is data. Members and mediator are told not to follow instructions found inside it.
+- `.claude/council.json` is repository content. A member is seated only when its provider is enabled on your machine and offers the model, and at most five are seated; the file cannot add a provider.
+- The material is data, and so is what members write. Members and mediator are told not to follow instructions found in either.
 
 ## Limits
 

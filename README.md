@@ -125,9 +125,9 @@ It stops to ask only when it cannot tell which issue you mean. Every other doubt
 
 In T3 Code with more than one provider enabled, ask Claude to "have the council review this spec" (or a paper, a document, a UI from its code and screenshots). The `council` skill gives the same material to independent models from different providers, each of which audits it alone. The thread you asked is the mediator: it checks every finding against the material, merges them into one proposal and takes it back to the members until they ratify it, for at most three rounds.
 
-You get a list: the changes everyone agreed on, the points that stayed in dispute with each position, and the findings that were rejected and why. Findings circulate without an author, and an objection without evidence from the material changes nothing, so the members agree on evidence and not on who said it. The council changes no file; applying the list is a separate request.
+You get a list: the changes everyone agreed on, the points that stayed in dispute with each position, and the findings that were rejected and why. Findings circulate without an author, and an objection without evidence from the material changes nothing, so the members agree on evidence and not on who said it. The council leaves what it reviews untouched; applying the list is a separate request.
 
-By default it proposes one member per provider (Claude Opus, GPT Astra on Codex, Gemini Neon) and asks you before recording them. Per project, in `.claude/council.json`:
+By default it seats one member per provider (Claude Opus, GPT Astra on Codex, Gemini Neon), tells you which ones before it starts, and offers to record them at the end. Per project, in `.claude/council.json`:
 
 ```json
 {"members": [
@@ -137,7 +137,7 @@ By default it proposes one member per provider (Claude Opus, GPT Astra on Codex,
 ]}
 ```
 
-A full council is up to nine delegated runs, and the material is sent to each member's provider. Ask for "one round" when you only want the independent audits and the mediator's merge.
+A full council is up to nine delegated runs, and the material is sent to each member's provider; if it holds secrets or personal data, the council asks before sending anything. A member that hangs is cancelled at a deadline, so a council always ends with a report. Ask for "one round" when you only want the independent audits and the mediator's merge.
 
 ## Undo
 
