@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 - `delegate-codex` is now `delegate`, and it is no longer tied to one provider. `.claude/init-project.json` records a provider and model per role under `delegates`: `implement`, `review`, `mechanical` and `fallback`. Codex stays the default, only `implement` is required, and a file with the older `codexModel` keeps working. `delegate-codex` remains as a pointer for projects whose `CLAUDE.md` still names it; `init-project --update` refreshes the block.
 - With a `review` role on a model that did not write the diff, high-risk tasks (security, auth, money, migrations, concurrency) get a delegated review before the commit.
