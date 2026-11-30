@@ -4,6 +4,26 @@
 
 - `night-factory`: the night run also merges a clean pull request that delivers a self-contained part of an issue (`Part of #n`), under the same conditions as a whole issue. The issue stays open and goes back to the queue for its next part, which starts from the updated default branch; if the rest needs credentials, hardware or a decision it is blocked instead. Before, every partial delivery stayed a draft, so later parts and other issues touching the same code could not build on it.
 
+## 1.4.0
+
+- `delegate-codex` is now `delegate`, and it is no longer tied to one provider. `.claude/init-project.json` records a provider and model per role under `delegates`: `implement`, `review`, `mechanical` and `fallback`. Codex stays the default, only `implement` is required, and a file with the older `codexModel` keeps working. `delegate-codex` remains as a pointer for projects whose `CLAUDE.md` still names it; `init-project --update` refreshes the block.
+- With a `review` role on a model that did not write the diff, high-risk tasks (security, auth, money, migrations, concurrency) get a delegated review before the commit.
+- `review` and `fallback` accept a list of models in order of preference. For each task the reviewer is the first one that wrote none of it, on another provider when there is one; `set-delegate.sh <dir> <role> --add <provider> <model>` appends to the list.
+- `init-project` proposes a default for the roles (GPT Sol on Codex implements; GPT Sol, Gemini Neon and Claude Opus review; Gemini Argon is the fallback) and records it only on a yes of its own, which `--yes` does not give.
+- With a `fallback` role, the round after two failed ones goes to that model, and so does the work of a provider that is down, instead of stopping. Without one, nothing changes: Claude says so and waits.
+- `night-factory` reads the roles from the default branch, goes on with the `fallback` when the provider is down, and never merges a pull request that changes `.claude/init-project.json`. The report names the model that implemented each issue.
+- Verified commits end with a `Delegate: <provider>/<model> r<N>` trailer, so `git log` shows how each model does on the project's code.
+- A race, only on request: the same brief to two models in separate worktrees, and the one that passes verification is kept.
+- Effort is passed under each provider's own option id, with the closest value when a model does not offer the one the task calls for.
+- `set-codex-model.sh` is replaced by `set-delegate.sh <dir> <role> <provider> <model>` (`--add` appends to a list, `--unset` removes a role).
+- The standing-limits section of `AGENTS.md` is now "Standing limits for delegates"; "Standing limits for Codex" is still recognized.
+
+## 1.3.0
+
+- New `council` skill, for T3 Code with more than one provider enabled. Independent models from different providers (by default Claude Opus, GPT Astra on Codex and Gemini Neon) audit the same spec, paper, document or UI without seeing each other's work. The thread that was asked mediates: it checks every finding against the material, merges them into one proposal and takes it back to the members until they ratify it, for at most 3 rounds. The report lists the agreed changes, the points left in dispute with each position, and the rejected findings. The mediator files no findings of its own, and the council leaves what it reviews untouched. A deadline per round cancels a member that hangs, and what changes in the last round is reported as not ratified. Members are set per project in `.claude/council.json`.
+- New `refine-issue` skill, for both profiles. "Create an issue for the bug where…" becomes an issue that can be built without the person who asked: it reads the code, traces the bug or pins down the feature, checks for duplicates, writes checkable acceptance criteria and files it with `gh`. It asks only what it cannot file without (which issue this is); every other doubt goes into the issue under "Open questions". It changes no file and starts no fix.
+- The `night-factory` triage treats the "Open questions" an issue already carries as asked, and refers to them by number instead of repeating them.
+
 ## 1.2.0
 
 - New `night-factory` skill (draft), for the `orchestrated` profile. A scheduled nightly run takes GitHub issues from a labelled queue, delegates each to Codex in a worktree based on the default branch, runs the project's verification itself, opens a draft pull request, asks for the automatic review and fixes real findings for a configurable number of rounds.

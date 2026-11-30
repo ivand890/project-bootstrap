@@ -312,7 +312,7 @@ fi
 
 # Standing limits are the user's to write, so only point at the missing section.
 if [ "$PROFILE" = orchestrated ] && ! grep -qsE "$STANDING_HEADING" "$DIR/AGENTS.md" "$CLAUDE_MD"; then
-  say "  ? suggestion: AGENTS.md has no \"Standing limits for Codex\" section for this project's own rules"
+  say "  ? suggestion: AGENTS.md has no \"Standing limits for delegates\" section for this project's own rules"
   say "STATUS:hint:standing_limits"
 fi
 

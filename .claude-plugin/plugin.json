@@ -1,10 +1,10 @@
 {
   "name": "project-bootstrap",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "description": "Prepare any repository for AI-assisted work: stack detection, plugins, safe permissions, CLAUDE.md guardrails and project scripts, plus an optional Claude-orchestrates-Codex workflow for T3 Code.",
   "author": {"name": "Ivan Delgado", "url": "https://github.com/ivand890"},
   "homepage": "https://github.com/ivand890/project-bootstrap",
   "repository": "https://github.com/ivand890/project-bootstrap",
   "license": "MIT",
-  "keywords": ["bootstrap", "setup", "permissions", "codex", "t3-code", "orchestration"]
+  "keywords": ["bootstrap", "setup", "permissions", "codex", "t3-code", "orchestration", "review"]
 }
