@@ -40,7 +40,7 @@ Prefer plain skills? `git clone` this repo and run `./install.sh` (add `--link` 
 ### Profiles
 
 - **`base`**: everything above. For any Claude Code user.
-- **`orchestrated`**: adds the workflow where Claude plans and verifies while Codex implements, through [T3 Code](https://t3.codes). It also marks the project as trusted in Codex, registers it in T3 and uses the bundled `delegate-codex` skill.
+- **`orchestrated`**: adds the workflow where Claude plans and verifies while Codex implements, through [T3 Code](https://t3.codes). It also marks the project as trusted in Codex, registers it in T3 and uses the bundled `delegate` skill. With more providers enabled in T3, other models can take part of the work (see [Delegation roles](#delegation-roles)).
 
 The profile is chosen automatically: `orchestrated` when T3 and Codex are on the machine, otherwise `base`. Force it with `--profile`.
 
@@ -90,16 +90,43 @@ Optional config in `~/.config/init-project/config.json`:
 Tools the stack does not reveal can be declared per project in `.claude/init-project.json`:
 
 ```json
-{"tools": ["ffmpeg"], "codexModel": "<model id>"}
+{"tools": ["ffmpeg"]}
 ```
 
-`codexModel` is the model delegated tasks use; `init-project` records it after asking you.
+## Delegation roles
+
+With the `orchestrated` profile, Codex implements by default. When T3 Code has more providers enabled (Gemini through Antigravity, for example), each role can go to a different model. `init-project` proposes a default and records it in `.claude/init-project.json` only when you say yes, with whatever you change: GPT Sol on Codex implements; GPT Sol, Gemini Neon and Claude Opus review, in that order; Gemini Argon is the fallback. Each is the newest version your providers offer, and a provider you have not enabled is left out.
+
+```json
+{"tools": ["ffmpeg"],
+ "delegates": {
+   "implement":  {"provider": "codex", "model": "<model id>"},
+   "review":     [{"provider": "antigravity", "model": "<model id>"}, {"provider": "claudeAgent", "model": "<model id>"}],
+   "mechanical": {"provider": "antigravity", "model": "<model id>"},
+   "fallback":   {"provider": "antigravity", "model": "<model id>"}
+ }}
+```
+
+| Role | What it gets | When it is not set |
+|---|---|---|
+| `implement` | Every implementation task | Claude asks you |
+| `review` | A review of high-risk diffs (security, auth, money, migrations, concurrency) by a model that did not write them, before the commit | Reviews only when you ask |
+| `mechanical` | Renames, copy, simple tests, config | `implement` |
+| `fallback` | The third round of a task that failed twice, and all the work when the first provider is down | Claude stops and tells you |
+
+`review` and `fallback` take one model or a list in order of preference. From a list, Claude picks for each task the first reviewer that wrote none of it, on another provider when there is one: if Neon implemented, Sol or Opus reviews. `implement` and `mechanical` take one model each.
+
+Only `implement` is required, and a file that has only the older `"codexModel": "<model id>"` keeps working. Claude tells you at the start of a session which model each role resolved to, and uses no provider the file does not name.
+
+Each verified commit ends with a `Delegate: <provider>/<model> r<N>` trailer: the model whose round passed and how many rounds the task took. `git log --format='%(trailers:key=Delegate,valueonly)' | grep . | sort | uniq -c` shows how each model does on your code, which is a better guide for filling the roles than any benchmark.
+
+Ask Claude to "race this task" to send the same brief to two models in separate worktrees and keep the one that passes verification. It costs two runs, so it happens only when you ask.
 
 ## Night factory (draft)
 
 With the `orchestrated` profile, the `night-factory` skill turns a label into an overnight queue. Ask Claude to "set up a night factory for this project".
 
-Every night at the time you choose it takes the issues labelled `night`, has Codex implement each one in its own worktree, runs your verification commands itself, opens a pull request and works through the automatic review, fixing real findings for up to five rounds. A pull request that comes out clean (verification passed, review without findings, checks green, whole issue delivered) is merged; anything else stays a draft for you. After each merge it runs the verification again on the default branch, and stops merging if that fails. In the morning there is a report: what was merged, what waits for you, what was blocked and why.
+Every night at the time you choose it takes the issues labelled `night`, has Codex (or the model in the `implement` role) implement each one in its own worktree, runs your verification commands itself, opens a pull request and works through the automatic review, fixing real findings for up to five rounds. A pull request that comes out clean (verification passed, review without findings, checks green, whole issue delivered) is merged; anything else stays a draft for you. After each merge it runs the verification again on the default branch, and stops merging if that fails. In the morning there is a report: what was merged, what waits for you, what was blocked and why. If the provider is down and the project records a `fallback` role, the night goes on with that model; without one, the run stops and the queue waits.
 
 A second task, the triage, runs at another time of day (09:00 by default). It reads the open issues you wrote: the ones that are fully defined, or bugs it could trace, go into the queue without waiting for you; the rest get the `night-question` label and a comment with the questions, which the report repeats so you can answer in one pass. Each queued issue gets a short comment saying what will be built, and a quick pass one hour before the nightly run picks up the answers you gave during the day.
 

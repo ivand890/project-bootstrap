@@ -1,6 +1,6 @@
 ---
 name: council
-description: Convenes a council of independent models from different providers in T3 Code to review one piece of work, with this thread as mediator. Each member audits the material alone; the mediator checks every finding against the material, merges them into one proposal and takes it back to the members until they ratify it, for at most 3 rounds. The result is a list of agreed changes, with what stayed in dispute and what was rejected. Use when the user asks for a council, a panel, a multi-model or cross-model review, or a second opinion from other models on a technical spec, a scientific paper, a document, a design or a UI (also "consejo", "que lo revise el consejo", "que lo revisen varios modelos"). It leaves the reviewed material untouched and implements nothing. Not for the review of a Codex delivery inside the orchestrated workflow; that is the review brief in delegate-codex.
+description: Convenes a council of independent models from different providers in T3 Code to review one piece of work, with this thread as mediator. Each member audits the material alone; the mediator checks every finding against the material, merges them into one proposal and takes it back to the members until they ratify it, for at most 3 rounds. The result is a list of agreed changes, with what stayed in dispute and what was rejected. Use when the user asks for a council, a panel, a multi-model or cross-model review, or a second opinion from other models on a technical spec, a scientific paper, a document, a design or a UI (also "consejo", "que lo revise el consejo", "que lo revisen varios modelos"). It leaves the reviewed material untouched and implements nothing. Not for the review of a delegated delivery inside the orchestrated workflow; that is the review brief in delegate.
 argument-hint: "<what to review and what to ask about it>"
 ---
 
@@ -223,4 +223,4 @@ The last message in the thread, in the user's language. Write no file unless ask
 
 Agreement among models is not proof. Every agreed change keeps its location and evidence so the user can check it.
 
-Then offer the next step and do not take it: apply the agreed changes to the document; or, for code and UI, implement them (through `delegate-codex` where the project uses it) or file them with `refine-issue`. With no `.claude/council.json`, offer to record the members too.
+Then offer the next step and do not take it: apply the agreed changes to the document; or, for code and UI, implement them (through `delegate` where the project uses it) or file them with `refine-issue`. With no `.claude/council.json`, offer to record the members too.
