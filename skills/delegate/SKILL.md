@@ -84,7 +84,7 @@ Parallel tasks need disjoint files. Give each brief an explicit "You may touch" 
 }
 ```
 
-`clientRequestId`: different per round (`r1`, `r2`...), stable when retrying the same call. Keep each `taskId` with its slug, round and target. Do not pass `runtimeMode`.
+`clientRequestId`: different per call (`r1`, `r2`... per round, and `<slug>-review-r<N>-<YYYYMMDD>` for a review of round N), stable only when retrying the same call. Keep each `taskId` with its slug, round and target. Do not pass `runtimeMode`.
 
 **Delegated review.** `"role": "review"`, the review brief (§4) and the `review` target. It is read-only, so it can run `shared` next to an open task. A review is worth a run when it comes from a model that did not write the diff. So when `review` gives a model that ran no round of the task and is not your own (from a list, the one picked in §1), delegate one for every task in the last row of the effort table (§5 step 6). In every other case, delegate one only when the user asks.
 
@@ -193,7 +193,7 @@ The review loop is what keeps a stack short. A finding handled before the next t
 
 ## 8. Race (only when the user asks)
 
-The same brief goes to two targets at once: `implement` and `fallback`, unless the user names others. Each runs in its own worktree with its own `clientRequestId` (`<slug>-race-<provider>-r1-<YYYYMMDD>`).
+The same brief goes to two targets at once: `implement` and `fallback`, unless the user names others. The two are different models; they may be on the same provider. Each runs in its own worktree with its own `clientRequestId`, which names the model so that two on one provider do not share it (`<slug>-race-<model>-r1-<YYYYMMDD>`).
 
 1. Wait for both. Do not judge one while the other still runs.
 2. Verify each in its own worktree as in §5 step 5, without merging either.
