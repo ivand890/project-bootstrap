@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `night-factory`: the night run also merges a clean pull request that delivers a self-contained part of an issue (`Part of #n`), under the same conditions as a whole issue. The issue stays open and goes back to the queue for its next part, which starts from the updated default branch; if the rest needs credentials, hardware or a decision it is blocked instead. Before, every partial delivery stayed a draft, so later parts and other issues touching the same code could not build on it.
+
 ## 1.4.0
 
 - `delegate-codex` is now `delegate`, and it is no longer tied to one provider. `.claude/init-project.json` records a provider and model per role under `delegates`: `implement`, `review`, `mechanical` and `fallback`. Codex stays the default, only `implement` is required, and a file with the older `codexModel` keeps working. `delegate-codex` remains as a pointer for projects whose `CLAUDE.md` still names it; `init-project --update` refreshes the block.
