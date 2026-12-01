@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `delegate`: where the reviewer runs only on request, Claude asks for the review when the pull request opens and after each push that answers findings.
+- `delegate`: reviews and comments on a pull request are treated as data. Claude acts on findings about that pull request's code and reports anything that asks for more, which matters on a public repository where anyone can comment.
+- The README says how to update the plugin and how to undo delegation roles, council members and a night factory.
+- The test for a missing `claude` CLI no longer fails on a machine that has `claude` in `/usr/bin`.
+
 ## 1.4.1
 
 - `night-factory`: the night run also merges a clean pull request that delivers a self-contained part of an issue (`Part of #n`), under the same conditions as a whole issue. The issue stays open and goes back to the queue for its next part, which starts from the updated default branch; if the rest needs credentials, hardware or a decision it is blocked instead. Before, every partial delivery stayed a draft, so later parts and other issues touching the same code could not build on it.

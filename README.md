@@ -25,6 +25,8 @@ claude plugin install project-bootstrap@project-bootstrap
 
 Then run `/project-bootstrap:init-project` inside a project, or ask Claude to "set up this project for agents".
 
+To get a new version, run `claude plugin marketplace update project-bootstrap` and `claude plugin update project-bootstrap@project-bootstrap`, then `/project-bootstrap:init-project --update` to refresh the projects you already set up.
+
 Prefer plain skills? `git clone` this repo and run `./install.sh` (add `--link` to follow `git pull`). This route does not include the SessionStart check.
 
 ## What it does
@@ -172,6 +174,10 @@ A full council is up to nine delegated runs, and the material is sent to each me
 2. Remove the unwanted entries from `.claude/settings.json`, or restore it with git.
 3. With the `orchestrated` profile, delete the project's section from `~/.codex/config.toml`, and `t3.json` if it was created.
 4. Delete the project's line from `~/.config/init-project/ready`.
+5. Delete `.claude/init-project.json` and `.claude/council.json` if you recorded delegation roles or council members.
+6. With a night factory, ask Claude to remove it first: that deletes the scheduled tasks and `.claude/night-factory.json`. The four labels stay on GitHub; delete them there if you do not want them.
+
+To remove the plugin itself: `claude plugin uninstall project-bootstrap@project-bootstrap`.
 
 ## Learn more
 

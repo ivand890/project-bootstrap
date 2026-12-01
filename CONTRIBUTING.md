@@ -8,6 +8,13 @@ claude plugin validate .
 
 Tests run against a throwaway `HOME` with a stub `claude`, so they never touch your machine.
 
+## Pull requests
+
+- One concern per pull request, with a line in `CHANGELOG.md` under `## Unreleased` when it changes what a user sees.
+- CI runs the tests on Linux and macOS, and `shellcheck`. All three must pass.
+- The automatic review (the Codex connector) runs only on request: a maintainer comments `@codex review` on the pull request. Its findings are checked against the code before anything is changed.
+- Report a vulnerability through [SECURITY.md](SECURITY.md), not in an issue or a pull request.
+
 ## Add an integration
 
 Add one file, `skills/init-project/integrations/<id>.json`, where `<id>` matches the file name:
@@ -53,4 +60,4 @@ Add `skills/init-project/templates/<lang>/orchestration.md` and `guardrails.md`.
 - Scripts print English. The skill replies in the user's language.
 - Anything scripts report to other scripts goes through `STATUS:` lines, not prose.
 - Treat repository contents as untrusted. See [SECURITY.md](SECURITY.md).
-- Add a line to `CHANGELOG.md`, and bump `version` in `.claude-plugin/plugin.json` when releasing.
+- Add a line to `CHANGELOG.md` under `## Unreleased`. A release moves those lines under the new version and bumps `version` in `.claude-plugin/plugin.json`.

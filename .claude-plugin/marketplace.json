@@ -1,12 +1,12 @@
 {
   "name": "project-bootstrap",
-  "description": "Tools that get a repository ready for AI coding agents: stack detection, safe permissions, CLAUDE.md guardrails and project scripts for Claude Code, with an optional Claude-orchestrates-Codex workflow for T3 Code.",
+  "description": "Tools that get a repository ready for AI coding agents: stack detection, safe permissions, CLAUDE.md guardrails and project scripts for Claude Code, with an optional workflow for T3 Code where Claude orchestrates and Codex or other models implement.",
   "owner": {"name": "Ivan Delgado", "url": "https://github.com/ivand890"},
   "plugins": [
     {
       "name": "project-bootstrap",
       "source": "./",
-      "description": "Prepare any repository for AI-assisted work with Claude Code, and optionally with Codex through T3 Code."
+      "description": "Prepare any repository for AI-assisted work with Claude Code, and optionally with Codex and other models through T3 Code."
     }
   ]
 }
