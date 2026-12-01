@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.1
 
 - `night-factory`: the night run also merges a clean pull request that delivers a self-contained part of an issue (`Part of #n`), under the same conditions as a whole issue. The issue stays open and goes back to the queue for its next part, which starts from the updated default branch; if the rest needs credentials, hardware or a decision it is blocked instead. Before, every partial delivery stayed a draft, so later parts and other issues touching the same code could not build on it.
 
