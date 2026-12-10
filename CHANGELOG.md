@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `init-project`: `doctor.sh` now checks missing `node_modules` in nested non-workspace Node projects too (including directory names with spaces), recognizes Yarn Plug'n'Play (`.pnp.cjs`/`.pnp.mjs`) installs, and recognizes `pnpm-workspace.yaml` roots without a root `package.json`.
+- `init-project`: workspace glob matching now matches path segments so `*` does not cross `/` while `**` matches recursively.
+- `init-project`: `update-all.sh` stores its lock under `~/.config/init-project/update.lock` instead of `/tmp` and distinguishes lock creation errors from contention.
+- `init-project`: `setup.sh` builds new `CLAUDE.md` content in a temporary file outside the repository before calling `atomic_write`, so a failed read cannot overwrite the original file or leave temp files in the repo.
+- Tests: the missing-`claude` check builds an isolated `PATH` without `claude` instead of relying on `/usr/bin` not containing it, and the update checks reset the temporary Codex config first.
+- Plugin metadata updated to reflect multi-provider delegation, issue refinement, council review and night factory.
+
 ## 1.4.1
 
 - `night-factory`: the night run also merges a clean pull request that delivers a self-contained part of an issue (`Part of #n`), under the same conditions as a whole issue. The issue stays open and goes back to the queue for its next part, which starts from the updated default branch; if the rest needs credentials, hardware or a decision it is blocked instead. Before, every partial delivery stayed a draft, so later parts and other issues touching the same code could not build on it.

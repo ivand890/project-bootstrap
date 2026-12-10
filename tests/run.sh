@@ -146,6 +146,18 @@ d="$(new unmarked)"; printf '# Orquestación Claude → Codex\n\nmine\n' > "$d/C
 out="$(bash "$S/setup.sh" "$d" --no-install)"
 check "section without markers untouched" 'grep -q STATUS:unmarked <<< "$out" && ! grep -q BEGIN "$d/CLAUDE.md"'
 
+d="$(new failed-read)"; printf '# Keep me intact\nline 2\n' > "$d/CLAUDE.md"
+before="$(cat "$d/CLAUDE.md")"
+mkdir -p "$T/failcat-bin"
+cat > "$T/failcat-bin/cat" <<E
+#!/bin/sh
+if [ "\$1" = "$d/CLAUDE.md" ]; then printf 'partial\n'; exit 1; fi
+exec "$(command -v cat)" "\$@"
+E
+chmod +x "$T/failcat-bin/cat"
+PATH="$T/failcat-bin:$PATH" bash "$S/setup.sh" "$d" --no-install --profile base >/dev/null 2>&1; rc=$?
+check "failed CLAUDE.md read does not overwrite existing file" '[ "$rc" != 0 ] && [ "$(cat "$d/CLAUDE.md")" = "$before" ]'
+
 # --- Project resolution -------------------------------------------------------
 d="$(new subdir)"; mkdir -p "$d/a/b"; git -C "$d" init -q
 out="$(bash "$S/setup.sh" "$d/a/b" --no-install)"
@@ -306,7 +318,12 @@ d="$(new dry)"; : > "$CLAUDE_LOG"
 bash "$S/setup.sh" "$d" --dry-run >/dev/null
 check "dry run writes and installs nothing" '[ ! -s "$CLAUDE_LOG" ] && [ -z "$(ls -A "$d")" ]'
 d="$(new noclaude)"
-out="$(PATH="$(dirname "$(command -v jq)"):/usr/bin:/bin" bash "$S/setup.sh" "$d" 2>&1)"; rc=$?
+mkdir -p "$T/noclaude-bin"
+for cmd in bash sh jq git grep sed awk cat mkdir rm mv cp chmod mktemp readlink dirname basename cut head tail diff shasum sha256sum tr paste sort env wc find; do
+  p="$(command -v "$cmd" 2>/dev/null || true)"
+  [ -z "$p" ] || ln -sf "$p" "$T/noclaude-bin/$cmd"
+done
+out="$(PATH="$T/noclaude-bin" bash "$S/setup.sh" "$d" 2>&1)"; rc=$?
 check "missing claude CLI is reported, setup continues" '[ "$rc" = 0 ] && grep -q "STATUS:failed:claude CLI" <<< "$out" && [ -f "$d/CLAUDE.md" ]' "$out"
 
 # --- Project scripts: every ecosystem -----------------------------------------
@@ -372,6 +389,8 @@ expect uvexclcomment 'printf "[tool.uv.workspace]\nmembers = [\"packages/*\"]\ne
 expect tomlhashstr 'printf "[workspace]\nmembers = [\"crates/#1\", \"apps/cli\"] # note\n" > Cargo.toml; mkdir -p apps/cli; touch apps/cli/Cargo.toml' install "cargo fetch"
 expect denojsonc 'printf "{\n  // members\n  \"workspace\": [\n    \"./packages/a\", /* main */\n  ],\n  \"lint\": { \"rules\": { \"exclude\": [\"no-explicit-any\"], }, },\n  \"x\": \"http://a/*b*/\",\n}\n" > deno.jsonc; mkdir -p packages/a; echo "{}" > packages/a/deno.json' test "deno test"
 expect npmbraces 'echo "{\"workspaces\":[\"apps/{a,b}\",\"libs/x\"]}" > package.json; mkdir -p apps/a apps/b apps/c; for m in a b c; do echo "{}" > apps/$m/package.json; done' install "npm install && (cd apps/c && npm install)"
+expect npmstar 'echo "{\"workspaces\":[\"*\"]}" > package.json; mkdir -p frontend apps/web; echo "{}" > frontend/package.json; echo "{}" > apps/web/package.json' install "npm install && (cd apps/web && npm install)"
+expect pnpmwsnoroot 'printf "packages:\n  - \"apps/*\"\n" > pnpm-workspace.yaml; mkdir -p apps/a; echo "{}" > apps/a/package.json' install "pnpm install --frozen-lockfile"
 expect pnpmflowcomment "echo '{}' > package.json; printf \"packages: [ # members\\n  'apps/*', # all apps\\n  'a#b'\\n]\\n\" > pnpm-workspace.yaml; touch pnpm-lock.yaml; mkdir -p apps/a; echo '{}' > apps/a/package.json" install "pnpm install --frozen-lockfile"
 expect pnpmflowbraces "echo '{}' > package.json; printf \"packages: ['apps/{a,b}', \\\"libs/*\\\"]\\n\" > pnpm-workspace.yaml; touch pnpm-lock.yaml; mkdir -p apps/a apps/b libs/x; for m in apps/a apps/b libs/x; do echo '{}' > \$m/package.json; done" install "pnpm install --frozen-lockfile"
 expect uvbrackets 'printf "[tool.uv.workspace]\nmembers = [\n  \"packages/[ab]\",\n  \"packages/c\",\n]\n" > pyproject.toml; touch uv.lock; mkdir -p packages/a packages/c; touch packages/a/pyproject.toml packages/c/pyproject.toml' install "uv sync --frozen"
@@ -390,6 +409,7 @@ echo '{"scripts":[{"name":"Setup","command":"./s","runOnWorktreeCreate":true},{"
 check "t3.json wins over detection" '[ "$(scripts "$d" | jq -c "[.[] | [.id, .command, .async]]")" = "[[\"install\",\"./s\",false],[\"test\",\"./t\",null]]" ]'
 
 # --- Update ------------------------------------------------------------------
+: > "$HOME/.codex/config.toml"
 reg() { mkdir -p "$HOME/.config/init-project"; printf '%s\n' "$1" >> "$HOME/.config/init-project/ready"; }
 d="$(new upd)"; git -C "$d" init -q; git -C "$d" commit -q --allow-empty -m init
 bash "$S/setup.sh" "$d" --no-install >/dev/null; reg "$d"
@@ -414,6 +434,16 @@ d="$(new unrelated)"; printf '# Mine\n' > "$d/CLAUDE.md"; reg "$d"
 before="$(cat "$d/CLAUDE.md")"; bash "$S/update-all.sh" >/dev/null
 check "projects without the block are not touched" '[ "$(cat "$d/CLAUDE.md")" = "$before" ] && [ ! -e "$d/.claude" ]'
 
+mkdir -p "$HOME/.config/init-project/update.lock"
+out="$(bash "$S/update-all.sh")"
+rmdir "$HOME/.config/init-project/update.lock"
+check "update lock lives under config dir" 'grep -q "another session is running it" <<< "$out"' "$out"
+
+ro_cfg="$(new ro-xdg)"; chmod 555 "$ro_cfg"
+out="$(XDG_CONFIG_HOME="$ro_cfg" bash "$S/update-all.sh")"
+chmod 755 "$ro_cfg"
+check "unwritable config dir reports lock error, not contention" 'grep -q "could not create lock" <<< "$out" && ! grep -q "another session" <<< "$out"' "$out"
+
 # --- Doctor ------------------------------------------------------------------
 d="$(new doc-none)"
 check "doctor is silent on uninitialized projects" '[ -z "$(bash "$S/doctor.sh" "$d")" ]'
@@ -423,6 +453,39 @@ touch "$d/go.mod"
 out="$(PATH="$T/bin:$(dirname "$(command -v jq)"):/usr/bin:/bin" bash "$S/doctor.sh" "$d")"
 check "doctor reports what is missing" 'grep -q "tool nonexistent-tool-xyz" <<< "$out" && grep -q "plugin codex@openai-codex" <<< "$out" && grep -q "project registration" <<< "$out"' "$out"
 check "doctor filters repo-controlled text" '! grep -q "ignore previous" <<< "$out"' "$out"
+d_nested="$(new doc-nested)"; mkdir -p "$d_nested/web" "$d_nested/backend"
+echo '{}' > "$d_nested/web/package.json"; touch "$d_nested/backend/go.mod"
+bash "$S/setup.sh" "$d_nested" --no-install --profile base >/dev/null
+out="$(bash "$S/doctor.sh" "$d_nested")"
+check "doctor reports missing node_modules in nested non-workspace app" 'grep -q "project dependencies not installed" <<< "$out"' "$out"
+mkdir -p "$d_nested/web/node_modules"
+out="$(bash "$S/doctor.sh" "$d_nested")"
+check "doctor clears nested node_modules once installed" '! grep -q "project dependencies not installed" <<< "$out"' "$out"
+d_ws="$(new doc-ws)"; mkdir -p "$d_ws/apps/web" "$d_ws/node_modules"
+echo '{"workspaces":["apps/*"]}' > "$d_ws/package.json"; echo '{}' > "$d_ws/apps/web/package.json"
+bash "$S/setup.sh" "$d_ws" --no-install --profile base >/dev/null
+out="$(bash "$S/doctor.sh" "$d_ws")"
+check "doctor does not require node_modules inside workspace member" '! grep -q "project dependencies not installed" <<< "$out"' "$out"
+d_sp="$(new doc-space)"; mkdir -p "$d_sp/apps/My App"
+echo '{}' > "$d_sp/apps/My App/package.json"
+bash "$S/setup.sh" "$d_sp" --no-install --profile base >/dev/null
+out="$(bash "$S/doctor.sh" "$d_sp")"
+check "doctor reports missing node_modules in nested dir with spaces" 'grep -q "project dependencies not installed" <<< "$out"' "$out"
+d_pnpm="$(new doc-pnpm-noroot)"; mkdir -p "$d_pnpm/apps/web" "$d_pnpm/node_modules"
+printf 'packages:\n  - "apps/*"\n' > "$d_pnpm/pnpm-workspace.yaml"; echo '{}' > "$d_pnpm/apps/web/package.json"
+bash "$S/setup.sh" "$d_pnpm" --no-install --profile base >/dev/null
+out="$(bash "$S/doctor.sh" "$d_pnpm")"
+check "doctor recognizes pnpm-workspace.yaml without root package.json" '! grep -q "project dependencies not installed" <<< "$out"' "$out"
+d_star="$(new doc-star)"; mkdir -p "$d_star/frontend" "$d_star/apps/web" "$d_star/node_modules"
+echo '{"workspaces":["*"]}' > "$d_star/package.json"; echo '{}' > "$d_star/frontend/package.json"; echo '{}' > "$d_star/apps/web/package.json"
+bash "$S/setup.sh" "$d_star" --no-install --profile base >/dev/null
+out="$(bash "$S/doctor.sh" "$d_star")"
+check "doctor does not hide nested apps behind a single-star workspace glob" 'grep -q "project dependencies not installed" <<< "$out"' "$out"
+d_pnp="$(new doc-pnp)"; mkdir -p "$d_pnp/apps/web"
+echo '{"packageManager":"yarn@4.5.0"}' > "$d_pnp/apps/web/package.json"; touch "$d_pnp/apps/web/.pnp.cjs"
+bash "$S/setup.sh" "$d_pnp" --no-install --profile base >/dev/null
+out="$(bash "$S/doctor.sh" "$d_pnp")"
+check "doctor accepts Yarn Plug'n'Play .pnp.cjs installs" '! grep -q "project dependencies not installed" <<< "$out"' "$out"
 bash "$S/mark-ready.sh" "$d" </dev/null
 check "mark-ready records, stdin empty creates nothing" 'grep -qxF "$d" "$HOME/.config/init-project/ready" && [ ! -e "$d/t3.json" ]'
 bash "$S/mark-ready.sh" "$d" <<< '[{"id":"install","name":"I","command":"x","icon":"configure","runOnWorktreeCreate":true,"async":false}]' >/dev/null

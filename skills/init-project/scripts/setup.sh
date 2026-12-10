@@ -298,13 +298,16 @@ elif [ -f "$CLAUDE_MD" ] && grep -qE "$UNMARKED_HEADING" "$CLAUDE_MD"; then
 else
   say "  -> adding the managed block to CLAUDE.md"; say "STATUS:changed:claude_md"
   if [ "$DRY" = 0 ]; then
+    tmp_md="$(mktemp)"
+    trap 'rm -f "${tmp_md:-}"' EXIT
     {
       if [ ! -e "$CLAUDE_MD" ] && [ -f "$DIR/AGENTS.md" ]; then printf '@AGENTS.md\n\n'; fi
       if [ -s "$CLAUDE_MD" ]; then cat "$CLAUDE_MD"; printf '\n'; fi
       printf '%s\n' "$block"
-    } > "$DIR/.claude-md.init-project.tmp"
-    atomic_write "$CLAUDE_MD" < "$DIR/.claude-md.init-project.tmp"
-    rm -f "$DIR/.claude-md.init-project.tmp"
+    } > "$tmp_md"
+    atomic_write "$CLAUDE_MD" < "$tmp_md"
+    rm -f "$tmp_md"
+    trap - EXIT
   fi
 fi
 

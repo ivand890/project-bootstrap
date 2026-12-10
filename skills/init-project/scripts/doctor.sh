@@ -16,10 +16,17 @@ fi
 missing=()
 need_tool() { command -v "$1" >/dev/null || missing+=("tool $1"); }
 need_tool git
-while read -r rel eco; do
-  [ -n "${rel:-}" ] || continue
+node_deps_missing=0
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  eco="${line##* }"
+  rel="${line% *}"
   tool="$(eco_tool "$DIR/$rel" "$eco")"
   [ -z "$tool" ] || need_tool "$tool"
+  if [ "$eco" = node ] && [ ! -d "$DIR/$rel/node_modules" ] \
+     && ! { [ "$tool" = yarn ] && { [ -f "$DIR/$rel/.pnp.cjs" ] || [ -f "$DIR/$rel/.pnp.mjs" ]; }; }; then
+    node_deps_missing=1
+  fi
 done < <(project_ecosystems "$DIR")
 
 # Tools the stack does not reveal. The file comes from the repo and this output reaches the
@@ -41,7 +48,7 @@ while IFS= read -r id; do
     "$INSTALLED" >/dev/null 2>&1 || missing+=("plugin $id")
 done < <(jq -r '(.enabledPlugins // {}) | to_entries[] | select(.value == true) | .key' "$DIR/.claude/settings.json" 2>/dev/null)
 
-if [ -f "$DIR/package.json" ] && [ ! -d "$DIR/node_modules" ]; then missing+=("project dependencies not installed"); fi
+if [ "$node_deps_missing" = 1 ]; then missing+=("project dependencies not installed"); fi
 if [ "$orchestrated" = 1 ]; then
   # Only what setup would fix: an explicit level, or a form setup leaves alone, is the user's.
   case "$(codex_trust_level "$DIR")" in ""|none) missing+=("Codex trust") ;; esac
