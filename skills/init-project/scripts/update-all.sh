@@ -22,10 +22,20 @@ if [ "$AUTO" = 1 ] && [ "$(config_get autoUpdate false)" != true ]; then
   exit 0
 fi
 
-mkdir -p "$CONFIG_DIR"
 LOCK="$CONFIG_DIR/update.lock"
+if ! mkdir -p "$CONFIG_DIR" 2>/dev/null; then
+  echo "Update skipped: could not create lock directory ($CONFIG_DIR)."
+  exit 0
+fi
 find "$LOCK" -maxdepth 0 -mmin +5 -exec rmdir {} \; 2>/dev/null
-mkdir "$LOCK" 2>/dev/null || { echo "Update skipped: another session is running it."; exit 0; }
+if ! mkdir "$LOCK" 2>/dev/null; then
+  if [ -d "$LOCK" ]; then
+    echo "Update skipped: another session is running it."
+  else
+    echo "Update skipped: could not create lock ($LOCK)."
+  fi
+  exit 0
+fi
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 
 changed=(); current=(); postponed=(); blocked=(); failed=(); unmarked=(); hints=()

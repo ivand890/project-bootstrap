@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- `init-project`: `doctor.sh` now checks missing `node_modules` in nested non-workspace Node projects too, not only at the root.
-- `init-project`: `update-all.sh` stores its lock under `~/.config/init-project/update.lock` instead of `/tmp`, isolating sessions per user and `$HOME`.
-- `init-project`: `setup.sh` pipes new `CLAUDE.md` content directly to `atomic_write` instead of leaving a temporary file inside the repository.
+- `init-project`: `doctor.sh` now checks missing `node_modules` in nested non-workspace Node projects too (including directory names with spaces), recognizes Yarn Plug'n'Play (`.pnp.cjs`/`.pnp.mjs`) installs, and recognizes `pnpm-workspace.yaml` roots without a root `package.json`.
+- `init-project`: workspace glob matching now matches path segments so `*` does not cross `/` while `**` matches recursively.
+- `init-project`: `update-all.sh` stores its lock under `~/.config/init-project/update.lock` instead of `/tmp` and distinguishes lock creation errors from contention.
+- `init-project`: `setup.sh` builds new `CLAUDE.md` content in a temporary file outside the repository before calling `atomic_write`, so a failed read cannot overwrite the original file or leave temp files in the repo.
 - Tests: the missing-`claude` check builds an isolated `PATH` without `claude` instead of relying on `/usr/bin` not containing it, and the update checks reset the temporary Codex config first.
 - Plugin metadata updated to reflect multi-provider delegation, issue refinement, council review and night factory.
 

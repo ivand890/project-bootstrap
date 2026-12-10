@@ -72,7 +72,7 @@ has_glob() { compgen -G "$1" >/dev/null; }
 
 dir_ecosystems() { # dir
   local d="$1"
-  [ -f "$d/package.json" ] && echo node
+  { [ -f "$d/package.json" ] || [ -f "$d/pnpm-workspace.yaml" ]; } && echo node
   { [ -f "$d/deno.json" ] || [ -f "$d/deno.jsonc" ]; } && [ ! -f "$d/package.json" ] && echo deno
   { [ -f "$d/pyproject.toml" ] || [ -f "$d/requirements.txt" ] || [ -f "$d/Pipfile" ] || [ -f "$d/setup.py" ]; } && echo python
   [ -f "$d/Cargo.toml" ] && echo rust
@@ -219,8 +219,8 @@ workspace_globs() { # root ecosystem
       # path dependencies of members join implicitly. So every nested crate is covered
       # except those the root excludes and those that are workspace roots themselves.
       grep -qsE '^[[:space:]]*\[workspace\]' "$r/Cargo.toml" || return 0
-      echo '*'
-      toml_list "$r/Cargo.toml" workspace exclude | sed -e 's/^/!/' -e 'p' -e 's/$/\/*/'
+      echo '**'
+      toml_list "$r/Cargo.toml" workspace exclude | sed -e 's/^/!/' -e 'p' -e 's/$/\/**/'
       while IFS= read -r f; do
         if [ "$f" != . ] && grep -qsE '^[[:space:]]*\[workspace\]' "$r/$f/Cargo.toml"; then printf '!%s\n' "$f"; fi
       done < <(project_dirs "$r") ;;
@@ -238,7 +238,7 @@ workspace_globs() { # root ecosystem
       return 0 ;;
     dart) yaml_list "$r/pubspec.yaml" workspace ;;
     elixir) grep -oE 'apps_path:[[:space:]]*"[^"]+"' "$r/mix.exs" 2>/dev/null | sed -E 's/.*"([^"]+)"/\1\/*/' || true ;;
-    gradle|maven|dotnet) echo '*' ;;
+    gradle|maven|dotnet) echo '**' ;;
   esac
 }
 
@@ -252,6 +252,27 @@ expand_braces() { # glob
   for alt in ${alts[@]+"${alts[@]}"}; do expand_braces "$pre$alt$post"; done
 }
 
+# Matches a relative path against a workspace glob one path component at a time so `*`
+# does not cross `/`, while `**` matches across any number of segments.
+glob_match() { # path pattern
+  local path="$1" pat="$2" p_head p_rest p_more=0 g_head g_rest g_more=0
+  p_head="${path%%/*}"
+  if [ "$p_head" != "$path" ]; then p_more=1; p_rest="${path#*/}"; fi
+  g_head="${pat%%/*}"
+  if [ "$g_head" != "$pat" ]; then g_more=1; g_rest="${pat#*/}"; fi
+  if [ "$g_head" = "**" ]; then
+    [ "$g_more" = 0 ] && return 0
+    glob_match "$path" "$g_rest" && return 0
+    [ "$p_more" = 1 ] && glob_match "$p_rest" "$pat" && return 0
+    return 1
+  fi
+  # shellcheck disable=SC2254 # $g_head is a glob on purpose
+  case "$p_head" in $g_head) ;; *) return 1 ;; esac
+  if [ "$p_more" = 0 ] && [ "$g_more" = 0 ]; then return 0; fi
+  if [ "$p_more" = 1 ] && [ "$g_more" = 1 ]; then glob_match "$p_rest" "$g_rest" && return 0; fi
+  return 1
+}
+
 in_workspace() { # root ecosystem rel
   local glob pat neg hit=1
   while IFS= read -r glob; do
@@ -259,8 +280,10 @@ in_workspace() { # root ecosystem rel
     while IFS= read -r pat; do
       pat="${pat#./}"; pat="${pat%/}"
       [ -n "$pat" ] || continue
-      # shellcheck disable=SC2254 # $pat is a glob on purpose
-      case "$3" in $pat) if [ "$neg" = 1 ]; then return 1; fi; hit=0 ;; esac
+      if glob_match "$3" "$pat"; then
+        if [ "$neg" = 1 ]; then return 1; fi
+        hit=0
+      fi
     done < <(expand_braces "$glob")
   done < <(workspace_globs "$1" "$2")
   return "$hit"
@@ -288,7 +311,7 @@ node_pm() { # dir
   local d="$1" field
   field="$(jq -r '.packageManager // ""' "$d/package.json" 2>/dev/null || true)"
   case "$field" in pnpm@*) echo pnpm; return ;; bun@*) echo bun; return ;; yarn@*) echo yarn; return ;; npm@*) echo npm; return ;; esac
-  if [ -f "$d/pnpm-lock.yaml" ]; then echo pnpm
+  if [ -f "$d/pnpm-lock.yaml" ] || [ -f "$d/pnpm-workspace.yaml" ]; then echo pnpm
   elif [ -f "$d/bun.lock" ] || [ -f "$d/bun.lockb" ]; then echo bun
   elif [ -f "$d/yarn.lock" ]; then echo yarn
   else echo npm

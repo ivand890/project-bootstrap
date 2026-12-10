@@ -17,11 +17,16 @@ missing=()
 need_tool() { command -v "$1" >/dev/null || missing+=("tool $1"); }
 need_tool git
 node_deps_missing=0
-while read -r rel eco; do
-  [ -n "${rel:-}" ] || continue
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  eco="${line##* }"
+  rel="${line% *}"
   tool="$(eco_tool "$DIR/$rel" "$eco")"
   [ -z "$tool" ] || need_tool "$tool"
-  if [ "$eco" = node ] && [ ! -d "$DIR/$rel/node_modules" ]; then node_deps_missing=1; fi
+  if [ "$eco" = node ] && [ ! -d "$DIR/$rel/node_modules" ] \
+     && ! { [ "$tool" = yarn ] && { [ -f "$DIR/$rel/.pnp.cjs" ] || [ -f "$DIR/$rel/.pnp.mjs" ]; }; }; then
+    node_deps_missing=1
+  fi
 done < <(project_ecosystems "$DIR")
 
 # Tools the stack does not reveal. The file comes from the repo and this output reaches the
