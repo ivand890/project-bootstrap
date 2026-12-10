@@ -22,7 +22,8 @@ if [ "$AUTO" = 1 ] && [ "$(config_get autoUpdate false)" != true ]; then
   exit 0
 fi
 
-LOCK="${TMPDIR:-/tmp}/init-project-update.lock"
+mkdir -p "$CONFIG_DIR"
+LOCK="$CONFIG_DIR/update.lock"
 find "$LOCK" -maxdepth 0 -mmin +5 -exec rmdir {} \; 2>/dev/null
 mkdir "$LOCK" 2>/dev/null || { echo "Update skipped: another session is running it."; exit 0; }
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT

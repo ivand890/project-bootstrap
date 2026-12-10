@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `init-project`: `doctor.sh` now checks missing `node_modules` in nested non-workspace Node projects too, not only at the root.
+- `init-project`: `update-all.sh` stores its lock under `~/.config/init-project/update.lock` instead of `/tmp`, isolating sessions per user and `$HOME`.
+- `init-project`: `setup.sh` pipes new `CLAUDE.md` content directly to `atomic_write` instead of leaving a temporary file inside the repository.
+- Tests: the missing-`claude` check builds an isolated `PATH` without `claude` instead of relying on `/usr/bin` not containing it, and the update checks reset the temporary Codex config first.
+- Plugin metadata updated to reflect multi-provider delegation, issue refinement, council review and night factory.
+
 ## 1.4.1
 
 - `night-factory`: the night run also merges a clean pull request that delivers a self-contained part of an issue (`Part of #n`), under the same conditions as a whole issue. The issue stays open and goes back to the queue for its next part, which starts from the updated default branch; if the rest needs credentials, hardware or a decision it is blocked instead. Before, every partial delivery stayed a draft, so later parts and other issues touching the same code could not build on it.

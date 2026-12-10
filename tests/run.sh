@@ -306,7 +306,12 @@ d="$(new dry)"; : > "$CLAUDE_LOG"
 bash "$S/setup.sh" "$d" --dry-run >/dev/null
 check "dry run writes and installs nothing" '[ ! -s "$CLAUDE_LOG" ] && [ -z "$(ls -A "$d")" ]'
 d="$(new noclaude)"
-out="$(PATH="$(dirname "$(command -v jq)"):/usr/bin:/bin" bash "$S/setup.sh" "$d" 2>&1)"; rc=$?
+mkdir -p "$T/noclaude-bin"
+for cmd in bash sh jq git grep sed awk cat mkdir rm mv cp chmod mktemp readlink dirname basename cut head tail diff shasum sha256sum tr paste sort env wc find; do
+  p="$(command -v "$cmd" 2>/dev/null || true)"
+  [ -z "$p" ] || ln -sf "$p" "$T/noclaude-bin/$cmd"
+done
+out="$(PATH="$T/noclaude-bin" bash "$S/setup.sh" "$d" 2>&1)"; rc=$?
 check "missing claude CLI is reported, setup continues" '[ "$rc" = 0 ] && grep -q "STATUS:failed:claude CLI" <<< "$out" && [ -f "$d/CLAUDE.md" ]' "$out"
 
 # --- Project scripts: every ecosystem -----------------------------------------
@@ -390,6 +395,7 @@ echo '{"scripts":[{"name":"Setup","command":"./s","runOnWorktreeCreate":true},{"
 check "t3.json wins over detection" '[ "$(scripts "$d" | jq -c "[.[] | [.id, .command, .async]]")" = "[[\"install\",\"./s\",false],[\"test\",\"./t\",null]]" ]'
 
 # --- Update ------------------------------------------------------------------
+: > "$HOME/.codex/config.toml"
 reg() { mkdir -p "$HOME/.config/init-project"; printf '%s\n' "$1" >> "$HOME/.config/init-project/ready"; }
 d="$(new upd)"; git -C "$d" init -q; git -C "$d" commit -q --allow-empty -m init
 bash "$S/setup.sh" "$d" --no-install >/dev/null; reg "$d"
@@ -414,6 +420,11 @@ d="$(new unrelated)"; printf '# Mine\n' > "$d/CLAUDE.md"; reg "$d"
 before="$(cat "$d/CLAUDE.md")"; bash "$S/update-all.sh" >/dev/null
 check "projects without the block are not touched" '[ "$(cat "$d/CLAUDE.md")" = "$before" ] && [ ! -e "$d/.claude" ]'
 
+mkdir -p "$HOME/.config/init-project/update.lock"
+out="$(bash "$S/update-all.sh")"
+rmdir "$HOME/.config/init-project/update.lock"
+check "update lock lives under config dir" 'grep -q "another session is running it" <<< "$out"' "$out"
+
 # --- Doctor ------------------------------------------------------------------
 d="$(new doc-none)"
 check "doctor is silent on uninitialized projects" '[ -z "$(bash "$S/doctor.sh" "$d")" ]'
@@ -423,6 +434,19 @@ touch "$d/go.mod"
 out="$(PATH="$T/bin:$(dirname "$(command -v jq)"):/usr/bin:/bin" bash "$S/doctor.sh" "$d")"
 check "doctor reports what is missing" 'grep -q "tool nonexistent-tool-xyz" <<< "$out" && grep -q "plugin codex@openai-codex" <<< "$out" && grep -q "project registration" <<< "$out"' "$out"
 check "doctor filters repo-controlled text" '! grep -q "ignore previous" <<< "$out"' "$out"
+d_nested="$(new doc-nested)"; mkdir -p "$d_nested/web" "$d_nested/backend"
+echo '{}' > "$d_nested/web/package.json"; touch "$d_nested/backend/go.mod"
+bash "$S/setup.sh" "$d_nested" --no-install --profile base >/dev/null
+out="$(bash "$S/doctor.sh" "$d_nested")"
+check "doctor reports missing node_modules in nested non-workspace app" 'grep -q "project dependencies not installed" <<< "$out"' "$out"
+mkdir -p "$d_nested/web/node_modules"
+out="$(bash "$S/doctor.sh" "$d_nested")"
+check "doctor clears nested node_modules once installed" '! grep -q "project dependencies not installed" <<< "$out"' "$out"
+d_ws="$(new doc-ws)"; mkdir -p "$d_ws/apps/web" "$d_ws/node_modules"
+echo '{"workspaces":["apps/*"]}' > "$d_ws/package.json"; echo '{}' > "$d_ws/apps/web/package.json"
+bash "$S/setup.sh" "$d_ws" --no-install --profile base >/dev/null
+out="$(bash "$S/doctor.sh" "$d_ws")"
+check "doctor does not require node_modules inside workspace member" '! grep -q "project dependencies not installed" <<< "$out"' "$out"
 bash "$S/mark-ready.sh" "$d" </dev/null
 check "mark-ready records, stdin empty creates nothing" 'grep -qxF "$d" "$HOME/.config/init-project/ready" && [ ! -e "$d/t3.json" ]'
 bash "$S/mark-ready.sh" "$d" <<< '[{"id":"install","name":"I","command":"x","icon":"configure","runOnWorktreeCreate":true,"async":false}]' >/dev/null

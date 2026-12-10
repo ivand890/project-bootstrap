@@ -302,9 +302,7 @@ else
       if [ ! -e "$CLAUDE_MD" ] && [ -f "$DIR/AGENTS.md" ]; then printf '@AGENTS.md\n\n'; fi
       if [ -s "$CLAUDE_MD" ]; then cat "$CLAUDE_MD"; printf '\n'; fi
       printf '%s\n' "$block"
-    } > "$DIR/.claude-md.init-project.tmp"
-    atomic_write "$CLAUDE_MD" < "$DIR/.claude-md.init-project.tmp"
-    rm -f "$DIR/.claude-md.init-project.tmp"
+    } | atomic_write "$CLAUDE_MD"
   fi
 fi
 
