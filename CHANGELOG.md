@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.2
 
 - `init-project`: `doctor.sh` now checks missing `node_modules` in nested non-workspace Node projects too (including directory names with spaces), recognizes Yarn Plug'n'Play (`.pnp.cjs`/`.pnp.mjs`) installs, and recognizes `pnpm-workspace.yaml` roots without a root `package.json`.
 - `init-project`: workspace glob matching now matches path segments so `*` does not cross `/` while `**` matches recursively.
