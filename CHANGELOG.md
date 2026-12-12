@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
 Changes from a review of the skills against Anthropic's "Unhobbling agent harnesses" guidance.
 
