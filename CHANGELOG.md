@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Changes from a review of the skills against Anthropic's "Unhobbling agent harnesses" guidance.
+
+- Orchestration block and `delegate`: the block says why the profile delegates, and the 10-line direct-edit threshold is a default that Claude may exceed for a bounded fix when it already holds the context. Existing projects get the new block with `init-project --update`.
+- Task size (5 criteria, 2 areas, three tasks per night) is a guide with its reason stated, in `delegate`, `refine-issue`, `night-factory` and the orchestration block. Work is split where each part can be delivered and verified alone.
+- `delegate`: no cap on parallel worktree tasks. An empty delivery is checked against the acceptance criteria before it counts as a failed round. A rule repeated in a second brief moves to `AGENTS.md` only when it holds beyond the current work.
+- `night-factory`: the run sets a wake at `cutoff`, checks the time before starting an issue, a round, a review request or a merge, and puts the cutoff in its briefs. The triage judges size against a whole night. When every review finding is rejected and the commit is unchanged, the loop ends for that pull request instead of verifying and requesting a review again. The run, triage and answers reports name problems with the task, the environment or the tools.
+- `council`: the briefs state the round's deadline. A wait that returns without the result no longer cancels a round whose members are still active.
+
 ## 1.4.2
 
 - `init-project`: `doctor.sh` now checks missing `node_modules` in nested non-workspace Node projects too (including directory names with spaces), recognizes Yarn Plug'n'Play (`.pnp.cjs`/`.pnp.mjs`) installs, and recognizes `pnpm-workspace.yaml` roots without a root `package.json`.

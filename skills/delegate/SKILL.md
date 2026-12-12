@@ -59,7 +59,7 @@ Pass it under the option id the provider lists for that model (`reasoningEffort`
 
 ## 2. Pick the isolation
 
-- **`worktree`** (default): the delegate gets its own checkout from the current local commit; T3 runs the project's `install` script first. Up to 3 tasks at a time. The parent's uncommitted changes are **not** copied.
+- **`worktree`** (default): the delegate gets its own checkout from the current local commit; T3 runs the project's `install` script first. The parent's uncommitted changes are **not** copied.
 - **`shared`** (the exception): the delegate works in the thread's checkout. Use it only when the task must see changes that cannot be committed yet, or for a follow-up round on a diff that is still uncommitted (§5 step 6). One `shared` task at a time, and never next to a worktree touching the same files.
 
 A worktree task, in order:
@@ -99,7 +99,7 @@ A completion notice for a task whose result you already collected through a wait
 
 ## 4. Brief template
 
-Before writing it, find the issue that tracks the work (the number in the request, `gh issue list`, the linked milestone) and copy its acceptance criteria word for word. One brief covers one concern, at most 5 acceptance criteria and a may-touch list spanning at most 2 areas of the repository. Over any of those limits, split it into more tasks.
+Before writing it, find the issue that tracks the work (the number in the request, `gh issue list`, the linked milestone) and copy its acceptance criteria word for word. One brief covers one concern. As a guide, that is about 5 acceptance criteria and a may-touch list spanning about 2 areas of the repository: the delegate starts cold, and at that size the brief can be complete and its diff can be read whole. The numbers are a prompt to look for a split, not a rule. Split where each part can be delivered and verified alone, and keep together what needs the same context.
 
 The delegate does not see the conversation, whatever its provider. The brief must stand on its own:
 
@@ -122,7 +122,7 @@ Limits: <the applicable limits for delegates from CLAUDE.md>.
 Do not push or open PRs.
 ```
 
-Name the standing-limits section by the heading the file has: "Standing limits for Codex" in a project set up before roles existed ("Límites permanentes para delegados" or "Límites permanentes para Codex" in Spanish projects). Drop the line when `AGENTS.md` has no such section. A rule you are about to write into a second brief belongs in that section instead.
+Name the standing-limits section by the heading the file has: "Standing limits for Codex" in a project set up before roles existed ("Límites permanentes para delegados" or "Límites permanentes para Codex" in Spanish projects). Drop the line when `AGENTS.md` has no such section. A rule you are about to write into a second brief belongs in that section when it holds beyond the current work. A restriction that only this work needs, such as a path another open task owns, stays in the briefs.
 
 Ask for a repeat loop (the same tests N times) only when the change touches concurrency or timing.
 
@@ -149,13 +149,13 @@ Each finding gives file:line, reproducible evidence, and the smallest correction
 
 1. `task_status(taskId)` → `summary`. If `workState` is not `result_available`, keep waiting (end the turn). A review result skips steps 2–6 (it is read-only, so its diff is empty): go to step 7.
 2. **Worktree:** bring the work to the main checkout without committing: `git merge --squash <BRANCH>` (or `git cherry-pick --no-commit <COMMIT>`). If parallel tasks conflict, resolve it yourself or start a `shared` round to resolve it.
-3. **Empty delivery is a failure.** If the diff (or the worktree commit) is empty, start a new round. Don't verify.
+3. **Empty delivery.** If the diff (or the worktree commit) is empty, check whether the acceptance criteria already hold on the base. When they do, report that with the evidence and close the task with no commit. Otherwise it is a failed round: start a new one that names the unmet criterion, and skip step 5, since there is nothing to verify.
 4. **Drift check.** Compare the current branch and HEAD with the ones in the brief. If they differ and the delegate didn't cause it, separate those changes from the delegate's before you judge the work.
 5. **Verify yourself:** run every verification command in the brief (build, tests, typecheck, lint) once, from a clean state, and read the full diff against the acceptance criteria and limits. Repeat a loop only if the brief asked for one, which means the change touches concurrency or timing. A run that takes more than about two minutes goes to the background with a single wait, never a foreground command that can hit the timeout. Try to refute completion, not confirm the delegate's story; never accept its "tests pass". The verdict is `PASS`, `FAIL` or `INCONCLUSIVE`: anything you couldn't run (no DB, missing secret, flaky test) is `INCONCLUSIVE` and gets named, never reported as passing.
 6. **If it passes:** when the task gets a delegated review (§3) and has not had one, delegate it on the uncommitted diff (`git diff HEAD`), end the turn and go on at step 7 when it returns. Otherwise commit it locally on the working branch (no push), with the trailer `Delegate: <provider>/<model> r<N>` in the last paragraph of the message, next to any other trailer: the target whose round passed, and how many rounds the task took.
 
    **If it fails:** a new round (`r<N+1>`) with the original brief + the exact error + what is missing, in `shared` because the merged diff is still uncommitted. Don't re-run a check unless something changed since it last ran (new diff, new input). When the task has failed two rounds on the same target and `fallback` names a different model, the next round goes to `fallback`, and the task stays there. That brief carries the errors of both rounds and says that the diff in the working tree is a failed attempt, to keep or to discard. After 3 failed rounds of the same task, stop and report.
-7. **Review results.** Check each finding against the code before acting on it: reviewers are sometimes wrong. `ACCEPT` does not replace your own verification. `CORRECT`: fix findings yourself only within the direct-edit threshold in CLAUDE.md, and send the rest as a new implementation round. `BLOCKED`: stop and report. After `ACCEPT`, or once the valid findings are fixed and verified, commit as in step 6. A task gets one delegated review: after a correction round, check each finding against the new diff yourself.
+7. **Review results.** Check each finding against the code before acting on it: reviewers are sometimes wrong. `ACCEPT` does not replace your own verification. `CORRECT`: fix findings yourself only within the direct-edit rule in CLAUDE.md, and send the rest as a new implementation round. `BLOCKED`: stop and report. After `ACCEPT`, or once the valid findings are fixed and verified, commit as in step 6. A task gets one delegated review: after a correction round, check each finding against the new diff yourself.
 
 The trailers are the project's record of how each model does on its code: `git log --format='%(trailers:key=Delegate,valueonly)' | grep . | sort | uniq -c`. Read it when the user asks which model to put in a role. Never change a role on your own because of it.
 
@@ -173,7 +173,7 @@ Every PR goes through this before any work that builds on it starts:
 
 1. **Watch.** `watch_pull_request`, then end the turn; T3 wakes you on reviews, comments and checks. If the turn may not end (§3), do work that does not build on the PR.
 2. **Triage.** When the review lands, read every finding and decide whether it is valid by checking it against the code. Review bots are sometimes wrong.
-3. **Fix** the valid ones on the PR's branch: yourself within the direct-edit threshold in CLAUDE.md, otherwise a delegated round. Verify and push.
+3. **Fix** the valid ones on the PR's branch: yourself within the direct-edit rule in CLAUDE.md, otherwise a delegated round. Verify and push.
 4. **Reply** on each finding's thread: the commit that fixes it, or why it is not valid.
 
 If no review has arrived when the next task is ready, check once (`gh pr view <n> --json reviews,comments`, and the inline comments). With nothing there 15 minutes after the PR opened, or in a repository with no reviewer configured, go on and tell the user the PR is unreviewed. The watch stays on: a late review is handled when it wakes you, before the task after that.
