@@ -32,7 +32,7 @@ Add one file, `skills/init-project/integrations/<id>.json`, where `<id>` matches
 | `detect.files` | Globs relative to the root and monorepo folders |
 | `detect.always` | Always matches |
 | `ask` / `deny` | [Permission rules](https://code.claude.com/docs/en/permissions) to merge |
-| `limits` | Rules for the `CLAUDE.md` block. `en` is required and is the fallback for other languages |
+| `limits` | Rules for the `AGENTS.md` block. `en` is required and is the fallback for other languages |
 | `profile` | Restricts the integration to one profile |
 | `marketplace` | Needed when the plugin is not in the official marketplace |
 
@@ -44,7 +44,7 @@ Add one file, `skills/init-project/integrations/<id>.json`, where `<id>` matches
 
 ## Add a language
 
-Add `skills/init-project/templates/<lang>/orchestration.md` and `guardrails.md`. Integrations fall back to `en` until their `limits` are translated.
+Add `skills/init-project/templates/<lang>/orchestration.md`, `router.md` and `guardrails.md`. Integrations fall back to `en` until their `limits` are translated.
 
 ## Conventions
 
