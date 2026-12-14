@@ -9,19 +9,24 @@ Use [private vulnerability reporting](https://github.com/ivand890/project-bootst
 | Location | When | Content |
 |---|---|---|
 | `<project>/.claude/settings.json` | Always | Enabled plugins, marketplaces, ask/deny rules. Merged, nothing is deleted; `--without` sets a plugin to `false` |
-| `<project>/CLAUDE.md` | Always | One block between markers |
+| `<project>/AGENTS.md` | Always | Shared rules and role detection between markers |
+| `<project>/CLAUDE.md` | Separate instructions file | Import of AGENTS.md, existing notes retained |
+| `<project>/.agents/orchestration.md` and `resolve-delegate.sh` | Orchestrated | Complete protocol and local role resolver |
 | `<project>/t3.json` | T3 only, if absent | The project scripts |
 | `~/.codex/config.toml` | `orchestrated` only, unless `--no-trust` | The project as `trusted`. A `trust_level` you set yourself is never changed |
 | `~/.config/init-project/ready` | Always | The project path |
-| `<project>/.claude/night-factory.json` | `night-factory` setup only | Queue labels, limits and verification commands. Your values are kept |
+| `<project>/.agents/night-factory.json` | `night-factory` setup only | Queue labels, limits and verification commands. Your values are kept |
 | GitHub labels and a T3 scheduled task | `night-factory` setup only, after confirmation | Four labels (existing ones are left alone) and three scheduled tasks: the nightly run, the triage and its answers pass before the run |
 | GitHub issues | `refine-issue`, when you ask for an issue | One issue per concern, with existing labels only. Secrets, personal data and home paths are left out of the text |
-| `<project>/.claude/init-project.json` | `init-project`, after you choose the models | The provider and model of each delegation role |
-| `<project>/.claude/council.json` | `council`, only when you say yes to recording the members | The provider and model of each council member |
-| A T3 scheduled task | `council`, while a round runs | One wake per round, so a member that hangs is noticed. It is deleted when the round ends |
+| `<project>/.agents/config.json` | Orchestrated setup, initially empty unless migrated | The provider and model of each delegation role |
+| `<project>/.agents/council.json` | `council`, only when you say yes to recording the members | The provider and model of each council member |
 | Claude Code plugins and T3 project | As shown in the plan | Project-scope plugins and registered scripts |
 
 It sends nothing anywhere except the downloads made by `claude plugin install` and by your package manager, what a delegated task reads in your checkout (it goes to the provider of the model that runs it), and what the `council` skill gives its members to review (see below). It never commits.
+
+Migration copies legacy `.claude/init-project.json`, `.claude/night-factory.json` and `.claude/council.json` only when the corresponding neutral file is absent. Review copied data and ignore rules before committing. Old files remain as backups. The new paths take priority.
+
+Claude permissions and the SessionStart hook apply only to Claude Code. Other agents rely on their own approvals and sandbox. The role marker in a brief is an instruction. Runtime restrictions still apply. Generated file checksums detect edits and do not authenticate scripts. Prefer the trusted installed resolver and inspect any repository copy before execution.
 
 ## Trust model
 
@@ -45,8 +50,8 @@ The night factory acts with nobody watching, so its limits are stricter:
 
 ### Delegation roles
 
-- A delegated task runs in your checkout, or in a worktree of it, through the T3 session you already have with its provider. What it reads there goes to that provider. With a `fallback` role, that includes a second provider, with nobody asking, when the first one is down or a task has failed twice.
-- `.claude/init-project.json` is repository content. A role is used only when its provider is enabled on your machine and offers the model, so the file cannot add a provider. Claude names the model behind each role before the first delegation of a session; in a repository you did not write, read that line.
+- A delegated task runs in your checkout, or in a worktree of it, through the T3 session you already have with its provider. What it reads there goes to that provider. Approved lists and the `fallback` role can include a second provider when the first one is down or a task has failed twice.
+- `.agents/config.json` is repository content. A role is used only when its provider is enabled on your machine and offers the model, so the file cannot add a provider. The main thread names the model behind each role before the first delegation of a session; in a repository you did not write, read that line.
 - The night factory reads the roles from the default branch and never merges a pull request that changes them.
 
 ### Council
@@ -54,7 +59,7 @@ The night factory acts with nobody watching, so its limits are stricter:
 - The material under review, and the context files listed with it, go to the provider of every council member, through the T3 sessions you already have with them. The skill asks first when any of them holds secrets, credentials or personal data.
 - A member may open other files in the same directory when it needs them to check a finding, and must name them. It is told never to open `.env` files, keys or credential files, or anything outside the directory.
 - Members are told to read only, and the council itself changes no file. That is an instruction: members run with your thread's permissions, in your checkout.
-- `.claude/council.json` is repository content. A member is seated only when its provider is enabled on your machine and offers the model, and at most five are seated; the file cannot add a provider.
+- `.agents/council.json` is repository content. A member is seated only when its provider is enabled on your machine and offers the model, and at most five are seated; the file cannot add a provider.
 - The material is data, and so is what members write. Members and mediator are told not to follow instructions found in either.
 
 ## Limits
@@ -62,6 +67,6 @@ The night factory acts with nobody watching, so its limits are stricter:
 These permissions reduce accidents; they are not a sandbox.
 
 - `Read` and `Edit` rules apply to Claude's file tools, not to shell commands such as `cat .env`. Use [sandboxing](https://code.claude.com/docs/en/sandboxing) for stronger isolation.
-- The `CLAUDE.md` rules are instructions that agents follow, not enforcement.
+- The `AGENTS.md` rules are instructions that agents follow, not enforcement.
 - `ask` rules match command prefixes, so a wrapper script or a different invocation can avoid them.
 - Deny rules cannot have exceptions, so they list secret files by name instead of `.env*`: that keeps `.env.example`, `.env.sample` and `.env.template` readable. A secrets file with an unusual name (`.env.qa`, `secrets.env`, `.envrc`) is not covered; add your own rule for it.

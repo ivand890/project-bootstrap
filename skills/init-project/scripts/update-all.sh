@@ -55,8 +55,8 @@ while IFS= read -r root; do
   case "$root" in "$HOME"/.t3/*) continue ;; esac
   name="$(basename "$root")"
 
-  if ! grep -qF "$ORCH_BEGIN" "$root/CLAUDE.md" 2>/dev/null && ! grep -qF "$BASE_BEGIN" "$root/CLAUDE.md" 2>/dev/null; then
-    if grep -qE "$UNMARKED_HEADING" "$root/CLAUDE.md" 2>/dev/null; then unmarked+=("$name"); fi
+  if [ -z "$(project_profile "$root")" ]; then
+    if grep -qE "$UNMARKED_HEADING" "$root/CLAUDE.md" "$root/AGENTS.md" 2>/dev/null; then unmarked+=("$name"); fi
     continue
   fi
 
@@ -73,6 +73,8 @@ while IFS= read -r root; do
   done < <(grep '^STATUS:hint:' <<< "$status")
   if grep -q '^STATUS:postponed:' <<< "$status"; then
     postponed+=("$name ($(sed -n 's/^STATUS:postponed://p' <<< "$status"))")
+  elif grep -q '^STATUS:unmarked' <<< "$status"; then
+    unmarked+=("$name")
   elif grep -q '^STATUS:blocked:' <<< "$status"; then
     blocked+=("$name ($(sed -n 's/^STATUS:blocked://p' <<< "$status"))")
   elif grep -q '^STATUS:changed:' <<< "$status"; then

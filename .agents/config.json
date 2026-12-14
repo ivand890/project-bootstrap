@@ -1,0 +1,26 @@
+{
+  "delegates": {
+    "review": [
+      {
+        "provider": "antigravity",
+        "model": "gemini-4-neon"
+      },
+      {
+        "provider": "codex",
+        "model": "gpt-6.3-astra"
+      },
+      {
+        "provider": "claudeAgent",
+        "model": "claude-opus-5-5"
+      },
+      {
+        "provider": "claudeAgent",
+        "model": "claude-sonnet-5-5"
+      },
+      {
+        "provider": "antigravity",
+        "model": "claude-sonnet-5-5"
+      }
+    ]
+  }
+}

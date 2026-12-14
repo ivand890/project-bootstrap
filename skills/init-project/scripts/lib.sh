@@ -9,11 +9,12 @@ CODEX_CFG="$HOME/.codex/config.toml"
 # Pre-open-source location of the ready list; read so existing machines stay ready.
 LEGACY_READY_FILE="$HOME/.claude/init-proyecto/ready"
 
-ORCH_BEGIN='<!-- BEGIN:t3-codex-orchestration -->'
-ORCH_END='<!-- END:t3-codex-orchestration'
+OLD_ORCH_BEGIN='<!-- BEGIN:t3-codex-orchestration -->'
+ORCH_BEGIN='<!-- BEGIN:t3-orchestration -->'
+ORCH_END='<!-- END:t3-orchestration'
 BASE_BEGIN='<!-- BEGIN:init-project-guardrails -->'
 BASE_END='<!-- END:init-project-guardrails'
-UNMARKED_HEADING='^# (Orquestación Claude → Codex|Claude → Codex orchestration)'
+UNMARKED_HEADING='^# (Orquestación Claude → Codex|Claude → Codex orchestration|Orchestration in T3|Orquestación en T3)'
 # "for Codex" is the heading from before delegation roles existed; both name the same section.
 STANDING_HEADING='^#+ (Standing limits for (delegates|Codex)|Límites permanentes para (delegados|Codex))'
 
@@ -395,3 +396,28 @@ codex_fill_trust() { # dir
     !done && is_header(trim($0)) && names_project(trim($0)) { print "trust_level = \"trusted\""; done = 1 }
   '
 }
+
+# The neutral file wins, even if invalid. Never fall back past a broken override.
+project_config() { # root [config|night-factory|council]
+  local root="$1" name="${2:-config}" file
+  if [ "$name" = config ]; then
+    set -- "$root/.agents/config.json" "$root/.claude/init-project.json" "$root/.claude/init-proyecto.json"
+  else
+    set -- "$root/.agents/$name.json" "$root/.claude/$name.json"
+  fi
+  for file in "$@"; do
+    if [ -e "$file" ] || [ -L "$file" ]; then printf '%s\n' "$file"; return; fi
+  done
+  printf '%s\n' "$root/.agents/$name.json"
+}
+
+project_profile() {
+  local file
+  for file in "$1/AGENTS.md" "$1/CLAUDE.md"; do
+    [ -f "$file" ] || continue
+    if grep -qF -e "$ORCH_BEGIN" -e "$OLD_ORCH_BEGIN" "$file"; then echo orchestrated; return; fi
+    if grep -qF "$BASE_BEGIN" "$file"; then echo base; return; fi
+  done
+}
+
+codex_present() { command -v codex >/dev/null || [ -d "$HOME/.codex" ]; }

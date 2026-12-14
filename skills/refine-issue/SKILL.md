@@ -7,7 +7,7 @@ allowed-tools: Bash(gh issue list *) Bash(gh label list *) Bash(gh repo view *)
 
 # Refine an issue before filing it
 
-Request: `$ARGUMENTS`. The user saw a problem or had an idea, usually while working on something else, and wants it written down properly without stopping for long. File it; do not fix it. Reply in the user's language.
+Use the user’s request. The user saw a problem or had an idea, usually while working on something else, and wants it written down properly without stopping for long. File it; do not fix it. Reply in the user's language.
 
 Needs a GitHub remote and `gh` signed in. Without them, write the issue in the reply and say why it was not filed.
 
@@ -67,7 +67,7 @@ The issue is published. Leave out secrets, tokens, `.env` values, personal or cu
 
 ## 4. File
 
-- **Labels:** only ones that exist (`gh label list`) and describe the kind or the area, such as `bug` or `enhancement`. Create none. Never add the night factory's labels (the ones in `.claude/night-factory.json`): the triage decides what enters the queue. The exception is the user asking in this request to queue it, and then only when "Open questions" is empty.
+- **Labels:** only ones that exist (`gh label list`) and describe the kind or the area, such as `bug` or `enhancement`. Create none. Never add the night factory's labels (the ones in `.agents/night-factory.json`, or legacy `.claude/night-factory.json`): the triage decides what enters the queue. The exception is the user asking in this request to queue it, and then only when "Open questions" is empty.
 - Assignee, milestone and project only when the user names them.
 - `gh issue create --title "<title>" --body-file <a file outside the repository>`, with `--label` as above. In T3 Code, register it with `link_issue`.
 

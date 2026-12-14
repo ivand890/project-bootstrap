@@ -57,13 +57,15 @@ if printf '%s' "$DIR" | LC_ALL=C grep -q '[[:cntrl:]]' || [ "$(printf '%s' "$DIR
 fi
 
 say() { printf '%s\n' "$*"; }
-CFG="$DIR/.claude/night-factory.json"
+CFG="$DIR/.agents/night-factory.json"
+SOURCE="$(project_config "$DIR" night-factory)"
+if [ -L "$DIR/.agents" ] || [ -L "$SOURCE" ]; then say "STATUS:blocked:config_invalid symlink"; exit 0; fi
 
 # --- 1. Existing config --------------------------------------------------------
 existing='{}'
-if [ -e "$CFG" ]; then
-  if ! existing="$(jq -ce 'if type == "object" then . else error("not an object") end' "$CFG" 2>/dev/null)"; then
-    say "$CFG is not a JSON object. Fix or delete it; nothing was changed."
+if [ -e "$SOURCE" ]; then
+  if ! existing="$(jq -ces 'if length == 1 and (.[0]|type) == "object" then .[0] else error("not an object") end' "$SOURCE" 2>/dev/null)"; then
+    say "$SOURCE is not a JSON object. Fix or delete it; nothing was changed."
     say "STATUS:blocked:config_invalid file"
     exit 0
   fi
@@ -119,13 +121,13 @@ if [ -n "$invalid" ]; then
   exit 0
 fi
 
-if [ "$(jq -cS . <<< "$merged")" = "$(jq -cS . <<< "$existing")" ]; then
+if [ "$SOURCE" = "$CFG" ] && [ "$(jq -cS . <<< "$merged")" = "$(jq -cS . <<< "$existing")" ]; then
   say "STATUS:unchanged:config"
 elif [ "$DRY" = 1 ]; then
   say "Would write $CFG:"; jq . <<< "$merged" | sed 's/^/> /'
   say "STATUS:would_change:config"
 else
-  mkdir -p "$DIR/.claude"
+  mkdir -p "$DIR/.agents"
   jq . <<< "$merged" | atomic_write "$CFG"
   say "  -> wrote $CFG"
   say "STATUS:changed:config"
@@ -141,7 +143,7 @@ if [ -z "$default_ref" ]; then
   done
 fi
 published=""
-[ -z "$default_ref" ] || published="$(git -C "$DIR" show "$default_ref:.claude/night-factory.json" 2>/dev/null | jq -cS . 2>/dev/null || true)"
+[ -z "$default_ref" ] || published="$(git -C "$DIR" show "$default_ref:.agents/night-factory.json" 2>/dev/null | jq -cS . 2>/dev/null || true)"
 if [ "$published" != "$(jq -cS . <<< "$merged")" ]; then
   say "The config is not on the default branch of origin (as last fetched); the scheduled tasks stop until it is."
   say "STATUS:hint:config_not_published"

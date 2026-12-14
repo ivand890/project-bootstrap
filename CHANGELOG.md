@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0
+
+- The active T3 main thread orchestrates. Shared instructions, a standalone protocol and an ordered role resolver travel with the project.
+- Setup migrates intact legacy blocks and copies role, Council and Night Factory configuration to `.agents/`. Direct setup accepts a T3 capability snapshot for automatic profile detection.
+- Install plain skills for Claude, Codex or Antigravity with `install.sh --target`. Claude permissions and hooks remain specific to Claude Code.
+
 ## 1.5.0
 
 Changes from a review of the skills against Anthropic's "Unhobbling agent harnesses" guidance.
