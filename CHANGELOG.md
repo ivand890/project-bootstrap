@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `night-factory`: new `scripts/gate.sh` decides without a model whether the run, the triage or the answers pass has anything to do. It only reads, remembers which issues a pass already looked at, and fails instead of saying "skip" when it cannot tell. Nothing calls it yet; the scheduled tasks work as before.
+
 ## 2.0.0
 
 - The active T3 main thread orchestrates. Shared instructions, a standalone protocol and an ordered role resolver travel with the project.
