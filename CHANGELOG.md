@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- `night-factory`: new `scripts/gate.sh` decides without a model whether the run, the triage or the answers pass has anything to do. It only reads, remembers which issues a pass already looked at, and fails instead of saying "skip" when it cannot tell. Nothing calls it yet; the scheduled tasks work as before.
+- `night-factory`: new `scripts/gate.sh` decides without a model whether the run, the triage or the answers pass has anything to do. It only reads, remembers which issues a pass already looked at, and fails instead of saying "skip" when it cannot tell.
+- `night-factory`: `setup.sh --workflow shadow|live` writes a T3 Code workflow that runs the gate at the same hours and opens a thread only when there is work. `shadow` records the decisions and opens nothing. Without the option nothing changes: the scheduled tasks work as before.
+- `night-factory`: a thread opened by the workflow claims its run key first (`scripts/claim.sh`), so the second thread T3 starts after a failed first turn does not repeat the work.
+- Tests ignore the `T3CODE_HOME` of the thread they run in.
 
 ## 2.0.0
 

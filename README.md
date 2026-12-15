@@ -162,7 +162,9 @@ It never pushes to the default branch directly and never bypasses branch protect
  "cutoff": "07:00", "verify": ["npm test"], "rules": ["No writes to real hardware."]}
 ```
 
-The scheduled tasks read this file from the default branch on GitHub, so commit and merge it before the first night. The machine must be on, with T3 Code open, at the scheduled times. The protocol is new; expect it to change.
+Scheduled tasks open a thread even when there is nothing to do. With T3 Code's workflows turned on, ask the main thread to "launch the night factory through a workflow": a script checks the queue, the answers and the new or changed issues first, and a thread opens only when there is work. It starts in shadow mode, which records each decision without opening anything, so you can compare before switching.
+
+The factory reads this file from the default branch on GitHub, so commit and merge it before the first night. The machine must be on, with T3 Code open, at the scheduled times. The protocol is new; expect it to change.
 
 ## Issues that are ready to build
 
