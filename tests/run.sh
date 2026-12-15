@@ -635,6 +635,9 @@ out="$(triage "$five" "")"
 check "gate triage takes maxIssues" 'is ".issues == [1,2,3] and .counts.due == 5"' "$out"
 out="$(triage "$five" "$(jq -c .seen <<< "$out")")"
 check "gate triage offers what did not fit next time" 'is ".decision == \"open\" and .issues == [4,5]"' "$out"
+capped="$(jq -cn '[range(1000) | {number: ., author: {login: "other"}, labels: []}]')"
+out="$(triage "$capped" "$seen")"
+check "gate defers to triage without replacing memory at the issue limit" 'is ".decision == \"open\" and .seen == null and .counts.fetched == 1000"' "$out"
 out="$(triage "$five" "not json")"
 check "gate takes a broken memory as none" 'is ".reason == \"full pass\""' "$out"
 out="$(triage '[]' "")"
@@ -646,6 +649,11 @@ GH_EXIT=1; export GH_EXIT
 check "gate fails, never skips, when gh fails" 'fails bash "$G" "$d" run && fails bash "$G" "$d" triage --authors octo && fails bash "$G" "$d" answers --authors octo' "$out"
 unset GH_EXIT
 check "gate fails on an answer that is not a list" 'GH_LABELLED="{}" fails bash "$G" "$d" run' "$out"
+for bad in 0 -1 1.5 101 false null; do
+  printf '{"labels":{"queue":"night","pr":"p","blocked":"b","question":"q"},"triage":{"maxIssues":%s}}' "$bad" > "$d/.agents/night-factory.json"
+  git -C "$d" commit -qam invalid; git -C "$d" push -q origin HEAD:main
+  check "gate rejects triage.maxIssues=$bad before deciding" 'fails bash "$G" "$d" answers --authors octo && grep -q "invalid .agents/night-factory.json" <<< "$out"' "$out"
+done
 d="$(gate_repo gate-legacy .claude/night-factory.json)"; out="$(GH_LABELLED='[{"number":1}]' bash "$G" "$d" run)"
 check "gate reads the legacy config path" 'is ".decision == \"open\""' "$out"
 printf '{"labels":{"queue":"a\\nb"}}' > "$d/.claude/night-factory.json"
