@@ -504,7 +504,11 @@ N="$REPO/skills/night-factory/scripts/setup.sh"
 cat > "$T/bin/gh" <<'E'
 #!/bin/sh
 echo "$*" >> "$GH_LOG"
-case "$1 $2" in "label list") printf '%s' "${GH_LABELS:-[]}" ;; "api user") printf '%s\n' "${GH_USER-octo}" ;; esac
+case "$1 $2" in
+  "label list") printf '%s' "${GH_LABELS:-[]}" ;;
+  "api user") printf '%s\n' "${GH_USER-octo}" ;;
+  "issue list") case "$*" in *--label*) printf '%s' "${GH_LABELLED:-[]}" ;; *) printf '%s' "${GH_OPEN:-[]}" ;; esac ;;
+esac
 exit "${GH_EXIT:-0}"
 E
 chmod +x "$T/bin/gh"
@@ -570,6 +574,100 @@ d="$(nf_repo nf-ghfail)"; out="$(GH_EXIT=1 bash "$N" "$d" --lang en)"
 check "night-factory reports a gh failure" 'grep -q "STATUS:failed:labels" <<< "$out"' "$out"
 d="$(new nf-noremote)"; git -C "$d" init -q; : > "$GH_LOG"; out="$(bash "$N" "$d" --lang en)"
 check "night-factory needs a GitHub remote for labels" 'grep -q "STATUS:hint:no_github_remote" <<< "$out" && [ ! -s "$GH_LOG" ]' "$out"
+
+# --- Night factory gate ---------------------------------------------------------
+# A local bare repository stands in for GitHub, so the gate's fetch is real.
+G="$REPO/skills/night-factory/scripts/gate.sh"
+gate_repo() { # name, path of the config in the repository
+  local d; d="$(new "$1")"; git init -q --bare "$d.git"; git -C "$d" init -q; git -C "$d" remote add origin "$d.git"
+  mkdir -p "$d/$(dirname "$2")"
+  printf '{"labels":{"queue":"night","pr":"night-pr","blocked":"night-blocked","question":"night-question"},"triage":{"enabled":true,"maxIssues":3}}' > "$d/$2"
+  git -C "$d" add -A; git -C "$d" commit -qm config; git -C "$d" push -q origin HEAD:main; printf '%s' "$d"
+}
+issue() { # number, author, updatedAt, label
+  jq -cn --argjson n "$1" --arg a "$2" --arg u "$3" --arg l "${4:-}" \
+    '{number: $n, author: {login: $a}, updatedAt: $u, labels: (if $l == "" then [] else [{name: $l}] end)}'
+}
+list() { printf '%s\n' "$@" | jq -cs .; }
+question() { # number, updatedAt, then "author:text" comments
+  local n="$1" u="$2"; shift 2
+  printf '%s\n' "$@" | jq -cRn --argjson n "$n" --arg u "$u" \
+    '{number: $n, updatedAt: $u, comments: [inputs | capture("^(?<a>[^:]*):(?<body>.*)$") | {author: {login: .a}, body}]}'
+}
+mark='<!-- night-factory -->'
+triage() { GH_OPEN="$1" GH_LABELLED="${3:-[]}" bash "$G" "$d" triage --authors octo --seen "$2"; }
+answers() { GH_LABELLED="$1" bash "$G" "$d" answers --authors octo --seen "${2:-}"; }
+is() { jq -e "$1" <<< "$out" >/dev/null; }
+
+d="$(gate_repo gate .agents/night-factory.json)"; : > "$GH_LOG"
+out="$(bash "$G" "$d" run)"
+check "gate skips an empty queue" 'is ".decision == \"skip\" and .issues == []"' "$out"
+check "gate asks for the configured queue label" 'grep -q "^issue list .*--label night$" "$GH_LOG"' "$(cat "$GH_LOG")"
+out="$(GH_LABELLED='[{"number":9},{"number":4}]' bash "$G" "$d" run)"
+check "gate opens the run with the queued numbers" 'is ".decision == \"open\" and .issues == [4,9]"' "$out"
+out="$(answers "$(list "$(question 5 t1 "octo:$mark q")" "$(question 6 t1 "octo:$mark q" "stranger:me too")")")"
+check "gate ignores unanswered questions and other people" 'is ".decision == \"skip\" and .counts.questions == 2"' "$out"
+q="$(list "$(question 5 t2 "octo:$mark q" "Octo:yes")" "$(question 6 t1 "octo:old" "octo:$mark q")")"
+out="$(answers "$q")"
+check "gate opens on an answer newer than the last question" 'is ".decision == \"open\" and .issues == [5]"' "$out"
+out="$(answers "$q" "$(jq -c .seen <<< "$out")")"
+check "gate does not offer the same answer twice" 'is ".decision == \"skip\""' "$out"
+long="$(jq -cn --arg m "$mark" '[{number: 7, updatedAt: "t", comments: [range(100) | {author: {login: "octo"}, body: $m}]}]')"
+out="$(answers "$long")"
+check "gate assumes an answer when gh cut the comments" 'is ".issues == [7]"' "$out"
+
+two="$(list "$(issue 2 octo t1)" "$(issue 1 OCTO t1)" "$(issue 3 stranger t1)" "$(issue 4 octo t1 Night)" "$(issue 5 octo t1 night-blocked)")"
+out="$(triage "$two" "")"; seen="$(jq -c .seen <<< "$out")"
+check "gate first triage is a full pass over named authors" 'is ".reason == \"full pass\" and .issues == [1,2] and .counts.others == 1 and .counts.blocked == 1"' "$out"
+out="$(triage "$two" "$seen")"
+check "gate triage skips issues it already looked at" 'is ".decision == \"skip\" and .counts.candidates == 2"' "$out"
+out="$(triage "$(list "$(issue 2 octo t2)" "$(issue 1 octo t1)" "$(issue 3 stranger t1)" "$(issue 4 octo t1 night)" "$(issue 5 octo t1 night-blocked)" "$(issue 8 octo t1)")" "$seen")"
+check "gate triage opens on new and changed issues only" 'is ".decision == \"open\" and .issues == [2,8]"' "$out"
+out="$(triage "$(list "$(issue 2 octo t1)" "$(issue 1 octo t1)" "$(issue 5 octo t1 night-blocked)" "$(issue 3 stranger t1)")" "$seen")"
+check "gate triage rereads the rest when an issue closed" 'is ".decision == \"open\" and .issues == [1,2] and (.reason | test(\"1 closed\"))"' "$out"
+out="$(triage "$two" "$(jq -c '.fullAt -= 604800' <<< "$seen")")"
+check "gate triage makes a weekly full pass" 'is ".decision == \"open\" and .reason == \"full pass\""' "$out"
+out="$(triage "$two" "$seen" "$(list "$(question 6 t1 "octo:$mark q" "octo:yes")")")"
+check "gate triage opens on an answered question" 'is ".decision == \"open\" and .issues == [6]"' "$out"
+five="$(list "$(issue 1 octo t)" "$(issue 2 octo t)" "$(issue 3 octo t)" "$(issue 4 octo t)" "$(issue 5 octo t)")"
+out="$(triage "$five" "")"
+check "gate triage takes maxIssues" 'is ".issues == [1,2,3] and .counts.due == 5"' "$out"
+out="$(triage "$five" "$(jq -c .seen <<< "$out")")"
+check "gate triage offers what did not fit next time" 'is ".decision == \"open\" and .issues == [4,5]"' "$out"
+capped="$(jq -cn '[range(1000) | {number: ., author: {login: "other"}, labels: []}]')"
+out="$(triage "$capped" "$seen")"
+check "gate defers to triage without replacing memory at the issue limit" 'is ".decision == \"open\" and .seen == null and .counts.fetched == 1000"' "$out"
+out="$(triage "$five" "not json")"
+check "gate takes a broken memory as none" 'is ".reason == \"full pass\""' "$out"
+out="$(triage '[]' "")"
+check "gate triage skips a project without issues" 'is ".decision == \"skip\""' "$out"
+check "gate only reads from GitHub" '! grep -vE "^(issue list|label |api user)" "$GH_LOG"' "$(cat "$GH_LOG")"
+
+fails() { out="$("$@" 2>&1)"; [ $? = 1 ] && ! grep -q decision <<< "$out"; }
+GH_EXIT=1; export GH_EXIT
+check "gate fails, never skips, when gh fails" 'fails bash "$G" "$d" run && fails bash "$G" "$d" triage --authors octo && fails bash "$G" "$d" answers --authors octo' "$out"
+unset GH_EXIT
+check "gate fails on an answer that is not a list" 'GH_LABELLED="{}" fails bash "$G" "$d" run' "$out"
+for bad in 0 -1 1.5 101 false null; do
+  printf '{"labels":{"queue":"night","pr":"p","blocked":"b","question":"q"},"triage":{"maxIssues":%s}}' "$bad" > "$d/.agents/night-factory.json"
+  git -C "$d" commit -qam invalid; git -C "$d" push -q origin HEAD:main
+  check "gate rejects triage.maxIssues=$bad before deciding" 'fails bash "$G" "$d" answers --authors octo && grep -q "invalid .agents/night-factory.json" <<< "$out"' "$out"
+done
+d="$(gate_repo gate-legacy .claude/night-factory.json)"; out="$(GH_LABELLED='[{"number":1}]' bash "$G" "$d" run)"
+check "gate reads the legacy config path" 'is ".decision == \"open\""' "$out"
+printf '{"labels":{"queue":"a\\nb"}}' > "$d/.claude/night-factory.json"
+out="$(bash "$G" "$d" run)"
+check "gate ignores an unpublished config change" 'is ".decision == \"skip\""' "$out"
+git -C "$d" commit -qam broken; git -C "$d" push -q origin HEAD:main
+check "gate fails on an invalid published config" 'fails bash "$G" "$d" run && grep -q "invalid .claude/night-factory.json" <<< "$out"' "$out"
+printf '{"labels":{"queue":"night","pr":"p","blocked":"b","question":"q"},"triage":{"enabled":false}}' > "$d/.claude/night-factory.json"
+git -C "$d" commit -qam off; git -C "$d" push -q origin HEAD:main; : > "$GH_LOG"
+out="$(bash "$G" "$d" triage --authors octo)"
+check "gate skips the triage when the config turns it off" 'is ".decision == \"skip\"" && [ ! -s "$GH_LOG" ]' "$out"
+git -C "$d" remote set-url origin "$d-gone.git"
+check "gate fails when origin cannot be reached" 'fails bash "$G" "$d" run && grep -q "git fetch" <<< "$out"' "$out"
+check "gate rejects bad usage" '! bash "$G" "$d" merge >/dev/null 2>&1 && ! bash "$G" "$d" triage >/dev/null 2>&1 && ! bash "$G" "$d" triage --authors "a b" >/dev/null 2>&1'
+
 check "night-factory refuses the home directory" '! bash "$N" "$HOME" >/dev/null 2>&1'
 check "night-factory rejects a bad time" '! bash "$N" "$d" --time 25:00 >/dev/null 2>&1 && ! bash "$N" "$d" --time 7pm >/dev/null 2>&1'
 check "night-factory skill keeps its hard limits" "grep -q 'Never \`--admin\`' '$REPO/skills/night-factory/SKILL.md' && grep -q 'when the scheduled prompt grants merging' '$REPO/skills/night-factory/SKILL.md' && grep -q 'named in the scheduled prompt' '$REPO/skills/night-factory/SKILL.md' && grep -q 'Do not revert' '$REPO/skills/night-factory/SKILL.md' && grep -q 'enabled: false' '$REPO/skills/night-factory/SKILL.md' && grep -q 'review deadline for pull request' '$REPO/skills/night-factory/SKILL.md' && grep -q 'remove \`labels.queue\`, add \`labels.blocked\`' '$REPO/skills/night-factory/SKILL.md' && grep -q 'codex-review-state:v1' '$REPO/skills/night-factory/SKILL.md' && grep -q 'origin/<default>..HEAD' '$REPO/skills/night-factory/SKILL.md' && grep -q 'can only restrict' '$REPO/skills/night-factory/SKILL.md' && grep -q 'origin/<default>:.claude/night-factory.json' '$REPO/skills/night-factory/SKILL.md'"
