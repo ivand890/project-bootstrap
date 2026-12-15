@@ -1,6 +1,6 @@
 {
   "name": "project-bootstrap",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Prepare any repository for AI-assisted work: stack detection, plugins, safe permissions, shared AGENTS.md guardrails, project scripts and issue refinement, plus multi-provider delegation, council review and overnight automation for T3 Code.",
   "author": {"name": "Ivan Delgado", "url": "https://github.com/ivand890"},
   "homepage": "https://github.com/ivand890/project-bootstrap",
