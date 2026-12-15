@@ -697,6 +697,7 @@ check "night-factory rejects an unknown workflow mode" '! bash "$N" "$d" --workf
 
 C="$REPO/skills/night-factory/scripts/claim.sh"
 check "claim is taken once" '[ "$(bash "$C" 34f062da99473b21)" = STATUS:claimed ] && [ "$(bash "$C" 34f062da99473b21)" = STATUS:already_claimed ] && [ "$(bash "$C" 34f062da99473b22)" = STATUS:claimed ]'
+check "cannot complete an unclaimed run" '! bash "$C" missing-key --complete >/dev/null 2>&1'
 check "claim rejects a key that is a path" '! bash "$C" ../../../etc/x >/dev/null 2>&1 && ! bash "$C" >/dev/null 2>&1'
 echo "// old" >> "$flows/night-factory/launcher.ts"; out="$(bash "$C" 34f062da99473b23)"
 check "claim notices an outdated launcher" 'grep -q "STATUS:hint:launcher_outdated" <<< "$out"' "$out"

@@ -18,7 +18,7 @@ Use [private vulnerability reporting](https://github.com/ivand890/project-bootst
 | `<project>/.agents/night-factory.json` | `night-factory` setup only | Queue labels, limits and verification commands. Your values are kept |
 | GitHub labels and a T3 scheduled task | `night-factory` setup only, after confirmation | Four labels (existing ones are left alone) and three scheduled tasks: the nightly run, the triage and its answers pass before the run |
 | `<T3 home>/workflows/night-factory-<project>.ts` and `night-factory/` | `night-factory` setup with `--workflow` only, after confirmation | The schedule, prompts and authors of one project, and copies of the launcher and `gate.sh` |
-| `~/.local/state/night-factory/claims/` | Threads opened by that workflow | One empty folder per launch, removed after 30 days |
+| `~/.local/state/night-factory/claims/` | Threads opened by that workflow | One folder per launch with a completion marker for confirmed passes, cleaned up after 30 days |
 | GitHub issues | `refine-issue`, when you ask for an issue | One issue per concern, with existing labels only. Secrets, personal data and home paths are left out of the text |
 | `<project>/.agents/config.json` | Orchestrated setup, initially empty unless migrated | The provider and model of each delegation role |
 | `<project>/.agents/council.json` | `council`, only when you say yes to recording the members | The provider and model of each council member |
