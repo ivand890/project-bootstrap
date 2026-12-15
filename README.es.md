@@ -162,7 +162,9 @@ Nunca sube directamente a la rama principal ni se salta la protección de ramas.
  "cutoff": "07:00", "verify": ["npm test"], "rules": ["No escribir en hardware real."]}
 ```
 
-Las tareas programadas leen este archivo desde la rama principal en GitHub, así que haz commit y mergéalo antes de la primera noche. La máquina debe estar encendida, con T3 Code abierto, a las horas programadas. El protocolo es nuevo y puede cambiar.
+Las tareas programadas abren un hilo aunque no haya nada que hacer. Con los workflows de T3 Code activados, pídele al hilo principal "lanza la fábrica nocturna con un workflow": un script revisa antes la cola, las respuestas y las issues nuevas o modificadas, y solo se abre un hilo cuando hay trabajo. Empieza en modo sombra, que registra cada decisión sin abrir nada, para que puedas comparar antes de cambiar.
+
+La fábrica lee este archivo desde la rama principal en GitHub, así que haz commit y mergéalo antes de la primera noche. La máquina debe estar encendida, con T3 Code abierto, a las horas programadas. El protocolo es nuevo y puede cambiar.
 
 ## Issues listas para construir
 

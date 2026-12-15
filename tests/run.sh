@@ -9,7 +9,8 @@ T="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$T"' EXIT
 export HOME="$T/home"
 export CLAUDE_LOG="$T/claude.log"
-unset T3CODE_THREAD_ID XDG_CONFIG_HOME
+# T3 sets T3CODE_HOME in its threads: left alone, setup would write to the real T3 home.
+unset T3CODE_THREAD_ID T3CODE_HOME XDG_CONFIG_HOME XDG_STATE_HOME
 export T3_CAPABILITIES_FILE="$T/catalog.json"
 cat > "$T3_CAPABILITIES_FILE" <<'JSON'
 {"inheritedProviderInstanceId":"codex","inheritedModel":"gpt","providers":[
@@ -667,6 +668,46 @@ check "gate skips the triage when the config turns it off" 'is ".decision == \"s
 git -C "$d" remote set-url origin "$d-gone.git"
 check "gate fails when origin cannot be reached" 'fails bash "$G" "$d" run && grep -q "git fetch" <<< "$out"' "$out"
 check "gate rejects bad usage" '! bash "$G" "$d" merge >/dev/null 2>&1 && ! bash "$G" "$d" triage >/dev/null 2>&1 && ! bash "$G" "$d" triage --authors "a b" >/dev/null 2>&1'
+
+# --- Night factory workflow -------------------------------------------------------
+d="$(nf_repo nf-flow)"; flows="$HOME/.t3/workflows"
+out="$(bash "$N" "$d" --lang en --no-labels)"
+check "night-factory writes no workflow unless asked" '[ ! -e "$flows" ] && ! grep -q "workflow" <<< "$out"' "$out"
+out="$(bash "$N" "$d" --no-labels --workflow live --dry-run)"
+check "night-factory workflow dry run writes nothing" '[ ! -e "$flows" ] && grep -q "STATUS:would_change:workflow" <<< "$out"' "$out"
+out="$(bash "$N" "$d" --no-labels --workflow shadow --time 22:15 --authors octo,ana)"
+stub="$(sed -n 's/^WORKFLOW_FILE=//p' <<< "$out")"
+check "night-factory writes the stub and its copies" '[ -s "$stub" ] && cmp -s "$flows/night-factory/gate.sh" "$G" && cmp -s "$flows/night-factory/launcher.ts" "$REPO/skills/night-factory/workflow/launcher.ts"' "$out"
+check "night-factory stub name is one T3 loads" 'basename "$stub" | grep -qE "^[A-Za-z0-9_][A-Za-z0-9_.-]*\.ts$"' "$stub"
+opts() { sed -n '/^factory(/,$p' "$stub" | sed '1s/^factory(//; $s/);$//'; }
+check "night-factory stub carries the jobs and the same prompts" 'opts | jq -e --arg p "$(sed -n "s/^PROMPT=//p" <<< "$out")" ".mode == \"shadow\" and .authors == \"octo,ana\" and .jobs.run.at == \"22:15\" and .jobs.answers.at == \"21:15\" and .jobs.run.prompt == \$p and (.jobs | length) == 3" >/dev/null' "$(opts)"
+check "night-factory names the pause keys" 'sed -n "s/^WORKFLOW_JOBS=//p" <<< "$out" | jq -e "length == 3 and all(.[]; .pause_key | test(\"^night-factory/nf-flow-[0-9a-f]{8}/(run|triage|answers)/paused$\"))" >/dev/null' "$out"
+check "night-factory says when workflows are off" 'grep -q "STATUS:hint:workflows_disabled" <<< "$out"' "$out"
+mkdir -p "$HOME/.t3/userdata"; echo '{"workflowsEnabled":true}' > "$HOME/.t3/userdata/settings.json"
+out="$(bash "$N" "$d" --no-labels --workflow shadow --time 22:15 --authors octo,ana)"
+check "night-factory workflow is idempotent" 'grep -q "STATUS:unchanged:workflow" <<< "$out" && ! grep -q "workflows_disabled" <<< "$out"' "$out"
+mkdir -p "$T/other"; d2="$T/other/nf-flow"; mkdir -p "$d2"; git -C "$d2" init -q
+out="$(bash "$N" "$d2" --lang en --no-labels --no-triage --workflow live)"; stub2="$(sed -n 's/^WORKFLOW_FILE=//p' <<< "$out")"
+check "night-factory keeps projects with the same name apart" '[ -s "$stub2" ] && [ "$stub2" != "$stub" ] && (stub="$stub2"; opts) | jq -e ".mode == \"live\" and (.jobs | keys) == [\"run\"]" >/dev/null' "$stub2"
+out="$(GH_USER="" bash "$N" "$d" --no-labels --workflow live)"
+check "night-factory does not drop the triage for want of authors" 'grep -q "STATUS:skipped:workflow" <<< "$out" && opts | jq -e ".mode == \"shadow\"" >/dev/null' "$out"
+out="$(T3CODE_HOME="$T/absent-t3-home" bash "$N" "$d" --no-labels --workflow live)"
+check "night-factory needs a T3 home for the workflow" 'grep -q "STATUS:blocked:no_t3_home" <<< "$out" && [ ! -e "$T/absent-t3-home" ]' "$out"
+check "night-factory rejects an unknown workflow mode" '! bash "$N" "$d" --workflow on >/dev/null 2>&1'
+
+C="$REPO/skills/night-factory/scripts/claim.sh"
+check "claim is taken once" '[ "$(bash "$C" 34f062da99473b21)" = STATUS:claimed ] && [ "$(bash "$C" 34f062da99473b21)" = STATUS:already_claimed ] && [ "$(bash "$C" 34f062da99473b22)" = STATUS:claimed ]'
+check "cannot complete an unclaimed run" '! bash "$C" missing-key --complete >/dev/null 2>&1'
+check "claim rejects a key that is a path" '! bash "$C" ../../../etc/x >/dev/null 2>&1 && ! bash "$C" >/dev/null 2>&1'
+echo "// old" >> "$flows/night-factory/launcher.ts"; out="$(bash "$C" 34f062da99473b23)"
+check "claim notices an outdated launcher" 'grep -q "STATUS:hint:launcher_outdated" <<< "$out"' "$out"
+rm -r "$flows"
+
+echo 'const x: number = 1; export default x' > "$T/ts.ts"
+if command -v node >/dev/null && node --no-warnings "$T/ts.ts" >/dev/null 2>&1; then
+  out="$(node --no-warnings "$REPO/tests/launcher.mjs" 2>&1)"
+  check "night-factory launcher" 'grep -qx "launcher ok" <<< "$out"' "$out"
+else echo "Skipped: the launcher test needs a Node that loads TypeScript (22.18 or later)."; fi
 
 check "night-factory refuses the home directory" '! bash "$N" "$HOME" >/dev/null 2>&1'
 check "night-factory rejects a bad time" '! bash "$N" "$d" --time 25:00 >/dev/null 2>&1 && ! bash "$N" "$d" --time 7pm >/dev/null 2>&1'

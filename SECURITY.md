@@ -17,6 +17,8 @@ Use [private vulnerability reporting](https://github.com/ivand890/project-bootst
 | `~/.config/init-project/ready` | Always | The project path |
 | `<project>/.agents/night-factory.json` | `night-factory` setup only | Queue labels, limits and verification commands. Your values are kept |
 | GitHub labels and a T3 scheduled task | `night-factory` setup only, after confirmation | Four labels (existing ones are left alone) and three scheduled tasks: the nightly run, the triage and its answers pass before the run |
+| `<T3 home>/workflows/night-factory-<project>.ts` and `night-factory/` | `night-factory` setup with `--workflow` only, after confirmation | The schedule, prompts and authors of one project, and copies of the launcher and `gate.sh` |
+| `~/.local/state/night-factory/claims/` | Threads opened by that workflow | One folder per launch with a completion marker for confirmed passes, cleaned up after 30 days |
 | GitHub issues | `refine-issue`, when you ask for an issue | One issue per concern, with existing labels only. Secrets, personal data and home paths are left out of the text |
 | `<project>/.agents/config.json` | Orchestrated setup, initially empty unless migrated | The provider and model of each delegation role |
 | `<project>/.agents/council.json` | `council`, only when you say yes to recording the members | The provider and model of each council member |
@@ -46,6 +48,7 @@ The night factory acts with nobody watching, so its limits are stricter:
 - The triage can queue only issues written by the GitHub users named in its prompt (you, unless you pass `--authors`). Issues from anyone else are listed for you, never queued: with merging on, the queue label is what lets an issue reach the default branch.
 - The project's config can only restrict. It is read from the default branch, so a work branch cannot change the rules of the run that verifies it.
 - Issues, pull requests and review comments are data. Anyone who can write in them can ask for things; the run reports instructions that go beyond the task instead of following them. On a public repository, only label issues you have read.
+- With `--workflow`, `gate.sh` runs inside T3 Code's server process on a schedule, as your user. It fetches origin and reads issues through `gh`; it writes nothing to the repository or GitHub, and passes only issue numbers to the thread, never titles or text. The prompts and the named authors live in a file on your machine, so repository content cannot change them.
 - `verify` commands come from the repository and run unattended every night. The setup shows them before scheduling.
 
 ### Delegation roles
