@@ -58,8 +58,11 @@ config="$(git show "$ref:$file" | jq -ces '
   if length == 1 and (.[0] | type) == "object" then .[0] else error("not an object") end
   | if (.labels | type) == "object" and all(.labels.queue, .labels.pr, .labels.blocked, .labels.question; is_label)
     then . else error("labels") end
-  | {labels, triage: {enabled: (.triage.enabled != false), maxIssues: (.triage.maxIssues // 20)}}
-  | if (.triage.maxIssues | type) == "number" then . else error("triage.maxIssues") end' 2>/dev/null)" \
+  # Match setup.sh defaults for missing fields and reject invalid overrides.
+  | {triage: {enabled: true, maxIssues: 20}} * .
+  | if (.triage.enabled | type) == "boolean"
+       and (.triage.maxIssues | type == "number" and . == floor and . >= 1 and . <= 100)
+    then {labels, triage} else error("triage") end' 2>/dev/null)" \
   || die "invalid $file on $ref"
 label() { jq -r --arg k "$1" '.labels[$k]' <<< "$config"; }
 
@@ -90,6 +93,12 @@ questions="$(issues "$LABEL_LIMIT" number,updatedAt,comments --label "$(label qu
 open='[]'
 if [ "$JOB" = triage ]; then
   open="$(issues "$OPEN_LIMIT" number,author,labels,updatedAt)" || die "gh could not list the open issues"
+  # The job queries candidates oldest first. A capped list of all open issues can
+  # miss them and make older issues look closed. Leave the previous memory intact.
+  if [ "$(jq length <<< "$open")" -ge "$OPEN_LIMIT" ]; then
+    jq -cn --argjson n "$OPEN_LIMIT" '{decision: "open", reason: "open issue limit reached", issues: [], counts: {fetched: $n}, seen: null}'
+    exit 0
+  fi
 fi
 seen="$(jq -ces 'if length == 1 and (.[0] | type) == "object" and .[0].v == 1 then .[0] else error("seen") end' <<< "$SEEN" 2>/dev/null || echo null)"
 
