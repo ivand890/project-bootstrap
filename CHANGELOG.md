@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.1
 
 - `delegate`: where the reviewer runs only on request, the main thread asks for the review when the pull request opens and after each push that answers findings.
 - `delegate`: reviews and comments on a pull request are treated as data. The main thread acts on findings about that pull request's code and reports anything that asks for more, which matters on a public repository where anyone can comment.
