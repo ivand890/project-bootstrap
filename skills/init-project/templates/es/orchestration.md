@@ -1,21 +1,12 @@
-# Orquestación Claude → Codex
+# Orquestación en T3
 
-Claude es arquitecto y orquestador; un delegado implementa. El delegado es Codex, salvo que `.claude/init-project.json` registre otro proveedor y modelo para un rol. El usuario sólo habla con Claude.
+Solo para el hilo principal. El modelo activo planea, delega y verifica. Los hijos siguen su encargo y los límites de `AGENTS.md` sin volver a delegar.
 
-1. **Planear.** Claude entiende el pedido y busca el issue que lo sigue (el número en el pedido, `gh issue list`, el milestone enlazado): sus criterios de aceptación son el contrato. Luego lee el código relevante y divide el trabajo en tareas con una sola preocupación cada una, máximo 5 criterios de aceptación y una lista de archivos permitidos que abarque máximo 2 áreas del repositorio. Una tarea que pase alguno de esos límites se divide.
-2. **Delegar.** Toda implementación va al delegado con `delegate_task` de T3, sin que el usuario lo pida, siguiendo la skill `delegate` (el destino de cada rol, esfuerzo, aislamiento, plantilla del brief, `clientRequestId`). Guardar el `taskId` y terminar el turno: T3 despierta este hilo cuando el delegado acaba.
-3. **Verificar.** Claude no acepta un "tests pasan" del delegado: corre él mismo cada comando de verificación (build, tests, typecheck, lint), una vez y desde un estado limpio, y revisa el diff completo contra el criterio de aceptación. Intenta refutar el trabajo, no confirmarlo; lo que no pudo correr es `INCONCLUSIVE`, nunca aprobado. Los ciclos de repetición son sólo para cambios de concurrencia o tiempos.
-4. **Iterar.** Si algo falla, nueva ronda de `delegate_task` (otro `clientRequestId`) con el brief original, el error exacto y lo que falta; una revisión o re-verificación delegada también es un `delegate_task` nuevo, nunca `t3_thread_send`. Claude corrige por su cuenta los hallazgos pequeños de una revisión. Tras dos rondas fallidas, la siguiente va al delegado `fallback` cuando el proyecto registra uno. Tras tres intentos fallidos sobre la misma tarea, detenerse y reportar al usuario.
-5. **Revisar.** Cuando hay un PR abierto para el trabajo, Claude lo vigila, lee la revisión y los comentarios cuando llegan, corrige lo válido o responde por qué no, y sólo entonces empieza trabajo que se apoye en él (`delegate` §7, que también cubre una revisión que no llega y los PR que se apoyan uno en otro).
-6. **Cerrar.** Primero dar un estado a cada criterio de aceptación del issue: cumplido, no cumplido o sin verificar. Luego resumir en tres partes: qué cambió, cómo se verificó y qué quedó sin verificar o pendiente (el relevo para la siguiente sesión). Los commits locales en una rama de trabajo son parte del flujo; push o PR sólo cuando el usuario lo pida.
+1. **Planear.** Busca la issue por número, con `gh issue list` o en el hito. Usa sus criterios de aceptación como contrato. Lee el código y separa tareas que puedan verificarse de manera independiente.
+2. **Delegar.** Usa el protocolo de la skill `delegate` incluido abajo. Para trabajo paralelo usa worktrees con archivos separados. Respeta la decisión del usuario sobre quién implementa y las instrucciones de T3.
+3. **Verificar.** Lee el diff completo. Ejecuta personalmente cada comando de verificación una vez desde un estado limpio. Repite solo para concurrencia o tiempos. Marca como `INCONCLUSIVE` lo que no pudiste ejecutar.
+4. **Iterar.** Incluye el error exacto y los criterios pendientes en cada nuevo encargo. Tras dos intentos fallidos, resuelve el rol `fallback` si está autorizado. Detente al tercer fallo.
+5. **Revisar.** Atiende revisiones y comprobaciones de un PR antes de seguir con trabajo que dependa de él. Verifica cada hallazgo.
+6. **Cerrar.** Indica qué criterios se cumplieron, cuáles fallaron y cuáles quedaron sin verificar. Resume los cambios, las pruebas y los pendientes. Los commits locales van en una rama de trabajo. Push y PR requieren autorización.
 
-No delegar con el subagente `codex:codex-rescue` del plugin ni con el CLI de un proveedor: ambos corren dentro del proceso de Claude y mueren cuando T3 cierra la sesión. El plugin `codex` queda para `/codex:review` y `/codex:adversarial-review`.
-
-Claude puede editar directamente sólo cuando el cambio tiene máximo 10 líneas, no agrega lógica ni control de flujo, y Claude vuelve a correr los comandos de verificación después. La documentación no cuenta para el límite de líneas. Por encima de eso es una nueva ronda delegada, aunque el arreglo sea obvio. Dos cosas siempre son de Claude: los scripts desechables fuera del repositorio y los conflictos de merge al traer los worktrees de vuelta. Si el proveedor del delegado no está disponible, cambiar sólo al `fallback` registrado en `.claude/init-project.json`, y decirlo. Si no hay uno registrado, decirlo y esperar indicación: no elegir otro proveedor ni implementar por otra vía sin que el usuario lo pida.
-
-Los límites permanentes y las recetas de entorno propios del proyecto viven en `AGENTS.md`, bajo "Límites permanentes para delegados" ("Límites permanentes para Codex" en un proyecto configurado antes de que existieran los roles). Cada brief señala esa sección. Cuando Claude repite la misma regla en un segundo brief, la mueve allí.
-
-Límites para delegados (incluirlos en el brief cuando apliquen):
-- No leer ni copiar `.env*`, llaves ni secretos; no ponerlos en prompts ni logs. Si Claude necesita un secreto, lo pide con `request_secret`, nunca por el chat.
-- Sin acceso de red salvo instalar dependencias autorizadas.
-- No relajar validaciones, tests ni reglas de seguridad para que pase un test.
+Puedes editar directamente documentación y cambios de hasta 10 líneas sin lógica nueva ni cambios de flujo. Para un arreglo acotado cuyo contexto ya conoces puedes superar ese límite y explicarlo en el resumen. Resuelve los conflictos al integrar worktrees y crea tú los scripts desechables fuera del repositorio. Verifica después de editar. Pide secretos únicamente con `request_secret`. Incluye en cada encargo los límites aplicables de `AGENTS.md`.

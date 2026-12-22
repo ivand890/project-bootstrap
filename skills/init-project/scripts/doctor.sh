@@ -8,18 +8,23 @@ set -uo pipefail
 
 command -v jq >/dev/null || exit 0
 DIR="$(project_root "${1:-${CLAUDE_PROJECT_DIR:-$PWD}}")" || exit 0
-orchestrated=0
-if grep -qF "$ORCH_BEGIN" "$DIR/CLAUDE.md" 2>/dev/null; then orchestrated=1
-elif ! grep -qF "$BASE_BEGIN" "$DIR/CLAUDE.md" 2>/dev/null; then exit 0
-fi
+profile="$(project_profile "$DIR")"
+[ -n "$profile" ] || exit 0
 
 missing=()
 need_tool() { command -v "$1" >/dev/null || missing+=("tool $1"); }
 need_tool git
-while read -r rel eco; do
-  [ -n "${rel:-}" ] || continue
+node_deps_missing=0
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  eco="${line##* }"
+  rel="${line% *}"
   tool="$(eco_tool "$DIR/$rel" "$eco")"
   [ -z "$tool" ] || need_tool "$tool"
+  if [ "$eco" = node ] && [ ! -d "$DIR/$rel/node_modules" ] \
+     && ! { [ "$tool" = yarn ] && { [ -f "$DIR/$rel/.pnp.cjs" ] || [ -f "$DIR/$rel/.pnp.mjs" ]; }; }; then
+    node_deps_missing=1
+  fi
 done < <(project_ecosystems "$DIR")
 
 # Tools the stack does not reveal. The file comes from the repo and this output reaches the
@@ -29,7 +34,7 @@ while IFS= read -r tool; do
     ''|*[!A-Za-z0-9._+-]*) ;;
     *) need_tool "$tool" ;;
   esac
-done < <(jq -r '(.tools // [])[] | strings' "$DIR/.claude/init-project.json" "$DIR/.claude/init-proyecto.json" 2>/dev/null)
+done < <(jq -r '(.tools // [])[] | strings' "$(project_config "$DIR")" 2>/dev/null)
 
 INSTALLED="$HOME/.claude/plugins/installed_plugins.json"
 while IFS= read -r id; do
@@ -39,10 +44,15 @@ while IFS= read -r id; do
   jq -e --arg k "$id" --arg d "$DIR" \
     '(.plugins[$k] // []) | map(select(.scope == "user" or .projectPath == $d)) | length > 0' \
     "$INSTALLED" >/dev/null 2>&1 || missing+=("plugin $id")
-done < <(jq -r '(.enabledPlugins // {}) | to_entries[] | select(.value == true) | .key' "$DIR/.claude/settings.json" 2>/dev/null)
+done < <(command -v claude >/dev/null && jq -r '(.enabledPlugins // {}) | to_entries[] | select(.value == true) | .key' "$DIR/.claude/settings.json" 2>/dev/null)
 
-if [ -f "$DIR/package.json" ] && [ ! -d "$DIR/node_modules" ]; then missing+=("project dependencies not installed"); fi
-if [ "$orchestrated" = 1 ]; then
+if [ "$node_deps_missing" = 1 ]; then missing+=("project dependencies not installed"); fi
+if [ "$profile" = orchestrated ] && grep -qsF "$ORCH_BEGIN" "$DIR/AGENTS.md"; then
+  for file in orchestration.md resolve-delegate.sh; do
+    [ -s "$DIR/.agents/$file" ] || missing+=(".agents/$file")
+  done
+fi
+if [ "$profile" = orchestrated ] && codex_present; then
   # Only what setup would fix: an explicit level, or a form setup leaves alone, is the user's.
   case "$(codex_trust_level "$DIR")" in ""|none) missing+=("Codex trust") ;; esac
 fi

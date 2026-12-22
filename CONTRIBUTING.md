@@ -12,7 +12,7 @@ Tests run against a throwaway `HOME` with a stub `claude`, so they never touch y
 
 - One concern per pull request, with a line in `CHANGELOG.md` under `## Unreleased` when it changes what a user sees.
 - CI runs the tests on Linux and macOS, and `shellcheck`. All three must pass.
-- The automatic review (the Codex connector) runs only on request: a maintainer comments `@codex review` on the pull request. Its findings are checked against the code before anything is changed.
+- A maintainer may ask for an automatic review with a `@codex review` comment. Its findings are checked against the code before anything is changed.
 - Report a vulnerability through [SECURITY.md](SECURITY.md), not in an issue or a pull request.
 
 ## Add an integration
@@ -39,7 +39,7 @@ Add one file, `skills/init-project/integrations/<id>.json`, where `<id>` matches
 | `detect.files` | Globs relative to the root and monorepo folders |
 | `detect.always` | Always matches |
 | `ask` / `deny` | [Permission rules](https://code.claude.com/docs/en/permissions) to merge |
-| `limits` | Rules for the `CLAUDE.md` block. `en` is required and is the fallback for other languages |
+| `limits` | Rules for the `AGENTS.md` block. `en` is required and is the fallback for other languages |
 | `profile` | Restricts the integration to one profile |
 | `marketplace` | Needed when the plugin is not in the official marketplace |
 
@@ -51,7 +51,7 @@ Add one file, `skills/init-project/integrations/<id>.json`, where `<id>` matches
 
 ## Add a language
 
-Add `skills/init-project/templates/<lang>/orchestration.md` and `guardrails.md`. Integrations fall back to `en` until their `limits` are translated.
+Add `skills/init-project/templates/<lang>/orchestration.md`, `router.md` and `guardrails.md`. Integrations fall back to `en` until their `limits` are translated.
 
 ## Conventions
 

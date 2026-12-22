@@ -22,9 +22,20 @@ if [ "$AUTO" = 1 ] && [ "$(config_get autoUpdate false)" != true ]; then
   exit 0
 fi
 
-LOCK="${TMPDIR:-/tmp}/init-project-update.lock"
+LOCK="$CONFIG_DIR/update.lock"
+if ! mkdir -p "$CONFIG_DIR" 2>/dev/null; then
+  echo "Update skipped: could not create lock directory ($CONFIG_DIR)."
+  exit 0
+fi
 find "$LOCK" -maxdepth 0 -mmin +5 -exec rmdir {} \; 2>/dev/null
-mkdir "$LOCK" 2>/dev/null || { echo "Update skipped: another session is running it."; exit 0; }
+if ! mkdir "$LOCK" 2>/dev/null; then
+  if [ -d "$LOCK" ]; then
+    echo "Update skipped: another session is running it."
+  else
+    echo "Update skipped: could not create lock ($LOCK)."
+  fi
+  exit 0
+fi
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 
 changed=(); current=(); postponed=(); blocked=(); failed=(); unmarked=(); hints=()
@@ -44,8 +55,8 @@ while IFS= read -r root; do
   case "$root" in "$HOME"/.t3/*) continue ;; esac
   name="$(basename "$root")"
 
-  if ! grep -qF "$ORCH_BEGIN" "$root/CLAUDE.md" 2>/dev/null && ! grep -qF "$BASE_BEGIN" "$root/CLAUDE.md" 2>/dev/null; then
-    if grep -qE "$UNMARKED_HEADING" "$root/CLAUDE.md" 2>/dev/null; then unmarked+=("$name"); fi
+  if [ -z "$(project_profile "$root")" ]; then
+    if grep -qE "$UNMARKED_HEADING" "$root/CLAUDE.md" "$root/AGENTS.md" 2>/dev/null; then unmarked+=("$name"); fi
     continue
   fi
 
@@ -62,6 +73,8 @@ while IFS= read -r root; do
   done < <(grep '^STATUS:hint:' <<< "$status")
   if grep -q '^STATUS:postponed:' <<< "$status"; then
     postponed+=("$name ($(sed -n 's/^STATUS:postponed://p' <<< "$status"))")
+  elif grep -q '^STATUS:unmarked' <<< "$status"; then
+    unmarked+=("$name")
   elif grep -q '^STATUS:blocked:' <<< "$status"; then
     blocked+=("$name ($(sed -n 's/^STATUS:blocked://p' <<< "$status"))")
   elif grep -q '^STATUS:changed:' <<< "$status"; then

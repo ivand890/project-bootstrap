@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Deterministic part of init-project: Claude Code plugins, permissions, the managed
-# CLAUDE.md block, Codex trust and suggested project scripts. Idempotent.
-# Usage: setup.sh <dir> [--with a,b] [--without a,b] [--profile auto|orchestrated|base]
+# AGENTS.md block, Codex trust and suggested project scripts. Idempotent.
+# Usage: setup.sh <dir> [--with a,b] [--without a,b] [--profile auto|orchestrated|base] [--capabilities file]
 #                 [--lang en|es] [--dry-run] [--no-install] [--no-trust] [--update] [--force]
 # --update: mode used by update-all.sh. Honours the plugins already enabled, installs
 #           nothing and postpones the project if writing would dirty a working branch.
-# --force:  replaces the CLAUDE.md block even if it was edited by hand.
+# --force:  replaces the AGENTS.md block even if it was edited by hand.
 # Lines starting with STATUS: are the machine-readable result; the rest is for people.
 set -euo pipefail
 
@@ -13,12 +13,14 @@ SCRIPTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
 . "$SCRIPTS_DIR/lib.sh"
 
-USAGE="Usage: setup.sh <dir> [--with a,b] [--without a,b] [--profile auto|orchestrated|base] [--lang en|es] [--dry-run] [--no-install] [--no-trust] [--update] [--force]"
+USAGE="Usage: setup.sh <dir> [--with a,b] [--without a,b] [--profile auto|orchestrated|base] [--capabilities file] [--lang en|es] [--dry-run] [--no-install] [--no-trust] [--update] [--force]"
+CAPS="${T3_CAPABILITIES_FILE:-}"
 DIR=""; WITH=""; WITHOUT=""; PROFILE="auto"; DOC_LANG=""; DRY=0; INSTALL=1; TRUST=1; UPDATE=0; FORCE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --with) WITH="${2:?--with needs a value}"; shift 2 ;;
     --without) WITHOUT="${2:?--without needs a value}"; shift 2 ;;
+    --capabilities) CAPS="${2:?--capabilities needs a path}"; shift 2 ;;
     --profile) PROFILE="${2:?--profile needs a value}"; shift 2 ;;
     --lang) DOC_LANG="${2:?--lang needs a value}"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
@@ -48,23 +50,30 @@ CLAUDE_MD="$DIR/CLAUDE.md"
 SETTINGS="$DIR/.claude/settings.json"
 
 # --- 1. Profile and language -------------------------------------------------
-existing=""
-if grep -qF "$ORCH_BEGIN" "$CLAUDE_MD" 2>/dev/null || grep -qE "$UNMARKED_HEADING" "$CLAUDE_MD" 2>/dev/null; then existing=orchestrated
-elif grep -qF "$BASE_BEGIN" "$CLAUDE_MD" 2>/dev/null; then existing=base
+existing="$(project_profile "$DIR")"
+if [ -z "$existing" ] && grep -qsE "$UNMARKED_HEADING" "$CLAUDE_MD" "$DIR/AGENTS.md"; then
+  say "STATUS:unmarked"; exit 0
 fi
 if [ -n "$existing" ] && [ "$PROFILE" != auto ] && [ "$PROFILE" != "$existing" ]; then
-  echo "CLAUDE.md already uses the $existing profile. Remove its block first to switch to $PROFILE." >&2; exit 2
+  echo "Project already uses the $existing profile. Remove its block first to switch to $PROFILE." >&2; exit 2
 fi
 if [ -n "$existing" ]; then PROFILE="$existing"
 elif [ "$PROFILE" = auto ]; then
-  if { [ -n "${T3CODE_THREAD_ID:-}" ] || [ -d "$HOME/.t3" ]; } && { command -v codex >/dev/null || [ -d "$HOME/.codex" ]; }; then
+  if [ -n "$CAPS" ] && ! jq -es 'length == 1 and (.[0].providers | type == "array")' "$CAPS" >/dev/null; then
+    echo "Invalid T3 capabilities file: $CAPS" >&2; exit 2
+  fi
+  if [ -n "$CAPS" ] && jq -e '.inheritedProviderInstanceId as $host | any(.providers[]?; .canRunChildTask == true and
+      (.providerInstanceId == $host or .canRunCrossProviderChildTask != false))' "$CAPS" >/dev/null; then
     PROFILE=orchestrated
   else
     PROFILE=base
   fi
 fi
 
-if [ -z "$DOC_LANG" ] && grep -qE '^# (Orquestación|Límites del proyecto)' "$CLAUDE_MD" 2>/dev/null; then DOC_LANG=es; fi
+if [ -z "$DOC_LANG" ] && [ -n "$existing" ]; then
+  if grep -qsE '^# (Orquestación|Límites del proyecto)' "$DIR/AGENTS.md" "$CLAUDE_MD"; then DOC_LANG=es
+  else DOC_LANG=en; fi
+fi
 [ -n "$DOC_LANG" ] || DOC_LANG="$(config_get lang "")"
 if [ -z "$DOC_LANG" ]; then case "${LANG:-}" in es*) DOC_LANG=es ;; *) DOC_LANG=en ;; esac; fi
 [ -d "$SKILL_DIR/templates/$DOC_LANG" ] || { echo "No templates for language: $DOC_LANG" >&2; exit 2; }
@@ -85,7 +94,7 @@ if [ "$UPDATE" = 1 ]; then
         if git -C "$DIR" show-ref -q --verify "refs/heads/$c"; then default="$c"; break; fi
       done
     fi
-    if [ "$branch" != "$default" ] && [ -n "$(git -C "$DIR" ls-files -- CLAUDE.md .claude/settings.json)" ]; then
+    if [ "$branch" != "$default" ] && [ -n "$(git -C "$DIR" ls-files -- AGENTS.md CLAUDE.md .agents .claude/settings.json)" ]; then
       say "STATUS:postponed:on branch ${branch:-detached} (default is ${default:-unknown})"; exit 0
     fi
   fi
@@ -134,6 +143,7 @@ for f in "$SKILL_DIR"/integrations/*.json; do
   known_ids="$known_ids,$id"
   want="$(jq -r '.profile // ""' "$f")"
   if [ -n "$want" ] && [ "$want" != "$PROFILE" ]; then continue; fi
+  if [ "$id" = codex ] && [ "$RESPECT" = 0 ] && ! codex_present && ! in_csv codex "$WITH"; then continue; fi
   matched=0; if integration_matches "$f"; then matched=1; fi
   if [ "$RESPECT" = 1 ]; then
     if [ -z "$plugin" ] || grep -qxF "$plugin" <<< "$enabled"; then
@@ -165,6 +175,10 @@ say "Profile: $PROFILE"
 say "Block language: $DOC_LANG"
 say "Plugins: ${plugins[*]+"${plugins[*]}"}"
 
+# shellcheck source=managed.sh
+. "$SCRIPTS_DIR/managed.sh"
+stage_project ${active[@]+"${active[@]}"}
+
 # --- 4. Install plugins (project scope) ---------------------------------------
 INSTALLED="$HOME/.claude/plugins/installed_plugins.json"
 is_installed() {
@@ -174,7 +188,7 @@ is_installed() {
 }
 
 if [ "$INSTALL" = 1 ] && [ "$DRY" = 0 ] && ! command -v claude >/dev/null; then
-  say "  ! claude is not on PATH: plugins were not installed"; say "STATUS:failed:claude CLI not found"
+  say "STATUS:skipped:claude CLI not found"
   INSTALL=0
 fi
 if [ "$INSTALL" = 1 ]; then
@@ -249,64 +263,9 @@ else
   say "  ok .claude/settings.json up to date"
 fi
 
-# --- 6. Managed block in CLAUDE.md --------------------------------------------
-if [ "$PROFILE" = orchestrated ]; then BEGIN="$ORCH_BEGIN"; END="$ORCH_END"; template=orchestration.md
-else BEGIN="$BASE_BEGIN"; END="$BASE_END"; template=guardrails.md; fi
-
-limits=""
-for f in "${active[@]}"; do
-  lines="$(jq -r --arg l "$DOC_LANG" '(.limits[$l] // .limits.en // [])[] | "- " + .' "$f")"
-  [ -z "$lines" ] || limits+=$'\n'"$lines"
-done
-body="$(cat "$SKILL_DIR/templates/$DOC_LANG/$template")${limits}"
-# The hash reveals hand edits inside the block.
-body_sha() { if command -v shasum >/dev/null; then shasum -a 256; else sha256sum; fi | cut -c1-12; }
-block="$BEGIN"$'\n'"$body"$'\n'"$END sha=$(printf '%s\n' "$body" | body_sha) -->"
-
-if [ -f "$CLAUDE_MD" ] && grep -qF "$BEGIN" "$CLAUDE_MD"; then
-  n_begin="$(grep -cxF "$BEGIN" "$CLAUDE_MD" || true)"
-  n_end="$(grep -cF "$END" "$CLAUDE_MD" || true)"
-  first_begin="$(grep -nxF "$BEGIN" "$CLAUDE_MD" | head -n 1 | cut -d: -f1 || true)"
-  first_end="$(grep -nF "$END" "$CLAUDE_MD" | head -n 1 | cut -d: -f1 || true)"
-  # A missing end marker would swallow everything below the block, so never rewrite it.
-  if [ "$n_begin" != 1 ] || [ "$n_end" != 1 ] || [ "$first_begin" -ge "$first_end" ]; then
-    say "  ! CLAUDE.md block markers are malformed (need exactly one BEGIN followed by one END); not touching it"
-    say "STATUS:blocked:malformed markers"
-  else
-    stored="$(sed -n "s/^.*END:[a-z0-9-]* sha=\([0-9a-f]*\) -->\$/\1/p" "$CLAUDE_MD")"
-    actual="$(awk -v b="$BEGIN" -v e="$END" '$0 == b { on = 1; next } index($0, e) == 1 { on = 0 } on' "$CLAUDE_MD" | body_sha)"
-    blk_file="$(mktemp)"; printf '%s\n' "$block" > "$blk_file"
-    new="$(awk -v b="$BEGIN" -v e="$END" -v f="$blk_file" '
-      $0 == b { while ((getline line < f) > 0) print line; skip = 1; next }
-      index($0, e) == 1 { skip = 0; next }
-      !skip { print }' "$CLAUDE_MD")"
-    rm -f "$blk_file"
-    if [ "$new" = "$(cat "$CLAUDE_MD")" ]; then
-      say "  ok CLAUDE.md up to date"
-    elif [ "$stored" != "$actual" ] && [ "$FORCE" = 0 ]; then
-      say "  ! CLAUDE.md block was edited by hand; not touching it (--force replaces it)"
-      say "STATUS:blocked:edited by hand"
-    else
-      say "  -> updating the managed block in CLAUDE.md"; say "STATUS:changed:claude_md"
-      [ "$DRY" = 1 ] || printf '%s\n' "$new" | atomic_write "$CLAUDE_MD"
-    fi
-  fi
-elif [ -f "$CLAUDE_MD" ] && grep -qE "$UNMARKED_HEADING" "$CLAUDE_MD"; then
-  say "  ! CLAUDE.md has an orchestration section without markers; not touching it."
-  say "    To migrate: replace it with templates/$DOC_LANG/$template and keep the project's own limits."
-  say "STATUS:unmarked"
-else
-  say "  -> adding the managed block to CLAUDE.md"; say "STATUS:changed:claude_md"
-  if [ "$DRY" = 0 ]; then
-    {
-      if [ ! -e "$CLAUDE_MD" ] && [ -f "$DIR/AGENTS.md" ]; then printf '@AGENTS.md\n\n'; fi
-      if [ -s "$CLAUDE_MD" ]; then cat "$CLAUDE_MD"; printf '\n'; fi
-      printf '%s\n' "$block"
-    } > "$DIR/.claude-md.init-project.tmp"
-    atomic_write "$CLAUDE_MD" < "$DIR/.claude-md.init-project.tmp"
-    rm -f "$DIR/.claude-md.init-project.tmp"
-  fi
-fi
+# --- 6. Shared instructions and config -----------------------------------------
+apply_project
+say "Claude settings and SessionStart apply only in Claude Code. Other agents use their own permissions."
 
 [ "$UPDATE" = 1 ] && exit 0
 
@@ -318,8 +277,8 @@ fi
 
 # --- 7. Codex trust -----------------------------------------------------------
 if [ "$PROFILE" = orchestrated ] && [ "$TRUST" = 1 ]; then
-  if ! command -v codex >/dev/null && [ ! -d "$HOME/.codex" ]; then
-    say "  ! Codex is not installed on this machine: trust not configured"; say "STATUS:failed:codex not installed"
+  if ! codex_present; then
+    say "STATUS:skipped:codex not installed"
   else
     level="$(codex_trust_level "$DIR")"
     case "$level" in

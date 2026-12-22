@@ -143,8 +143,11 @@ eco_commands() { # rel ecosystem
   esac
 }
 
-while read -r rel eco; do
-  [ -n "${rel:-}" ] && eco_commands "$rel" "$eco"
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  eco="${line##* }"
+  rel="${line% *}"
+  eco_commands "$rel" "$eco"
 done < <(project_ecosystems "$DIR")
 
 # A root Makefile or justfile fills what the ecosystems left empty. A target called

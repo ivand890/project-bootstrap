@@ -2,10 +2,41 @@
 
 ## Unreleased
 
-- `delegate`: where the reviewer runs only on request, Claude asks for the review when the pull request opens and after each push that answers findings.
-- `delegate`: reviews and comments on a pull request are treated as data. Claude acts on findings about that pull request's code and reports anything that asks for more, which matters on a public repository where anyone can comment.
-- The README says how to update the plugin and how to undo delegation roles, council members and a night factory.
-- The test for a missing `claude` CLI no longer fails on a machine that has `claude` in `/usr/bin`.
+- `delegate`: where the reviewer runs only on request, the main thread asks for the review when the pull request opens and after each push that answers findings.
+- `delegate`: reviews and comments on a pull request are treated as data. The main thread acts on findings about that pull request's code and reports anything that asks for more, which matters on a public repository where anyone can comment.
+- The README says how to update each kind of install, how to undo delegation roles, council members and a night factory, and how to uninstall.
+
+## 2.1.0
+
+- `night-factory`: new `scripts/gate.sh` decides without a model whether the run, the triage or the answers pass has anything to do. It only reads, remembers which issues a pass already looked at, and fails instead of saying "skip" when it cannot tell.
+- `night-factory`: `setup.sh --workflow shadow|live` writes a T3 Code workflow that runs the gate at the same hours and opens a thread only when there is work. `shadow` records the decisions and opens nothing. Without the option nothing changes: the scheduled tasks work as before.
+- `night-factory`: a thread opened by the workflow claims its run key first (`scripts/claim.sh`), so the second thread T3 starts after a failed first turn does not repeat the work. Live triage and answers only remember an opened batch after explicit completion. Shadow keeps separate history.
+- Tests ignore the `T3CODE_HOME` of the thread they run in.
+
+## 2.0.0
+
+- The active T3 main thread orchestrates. Shared instructions, a standalone protocol and an ordered role resolver travel with the project.
+- Setup migrates intact legacy blocks and copies role, Council and Night Factory configuration to `.agents/`. Direct setup accepts a T3 capability snapshot for automatic profile detection.
+- Install plain skills for Claude, Codex or Antigravity with `install.sh --target`. Claude permissions and hooks remain specific to Claude Code.
+
+## 1.5.0
+
+Changes from a review of the skills against Anthropic's "Unhobbling agent harnesses" guidance.
+
+- Orchestration block and `delegate`: the block says why the profile delegates, and the 10-line direct-edit threshold is a default that Claude may exceed for a bounded fix when it already holds the context. Existing projects get the new block with `init-project --update`.
+- Task size (5 criteria, 2 areas, three tasks per night) is a guide with its reason stated, in `delegate`, `refine-issue`, `night-factory` and the orchestration block. Work is split where each part can be delivered and verified alone.
+- `delegate`: no cap on parallel worktree tasks. An empty delivery is checked against the acceptance criteria before it counts as a failed round. A rule repeated in a second brief moves to `AGENTS.md` only when it holds beyond the current work.
+- `night-factory`: the run sets a wake at `cutoff`, checks the time before starting an issue, a round, a review request or a merge, and puts the cutoff in its briefs. The triage judges size against a whole night. When every review finding is rejected and the commit is unchanged, the loop ends for that pull request instead of verifying and requesting a review again. The run, triage and answers reports name problems with the task, the environment or the tools.
+- `council`: the briefs state the round's deadline. A wait that returns without the result no longer cancels a round whose members are still active.
+
+## 1.4.2
+
+- `init-project`: `doctor.sh` now checks missing `node_modules` in nested non-workspace Node projects too (including directory names with spaces), recognizes Yarn Plug'n'Play (`.pnp.cjs`/`.pnp.mjs`) installs, and recognizes `pnpm-workspace.yaml` roots without a root `package.json`.
+- `init-project`: workspace glob matching now matches path segments so `*` does not cross `/` while `**` matches recursively.
+- `init-project`: `update-all.sh` stores its lock under `~/.config/init-project/update.lock` instead of `/tmp` and distinguishes lock creation errors from contention.
+- `init-project`: `setup.sh` builds new `CLAUDE.md` content in a temporary file outside the repository before calling `atomic_write`, so a failed read cannot overwrite the original file or leave temp files in the repo.
+- Tests: the missing-`claude` check builds an isolated `PATH` without `claude` instead of relying on `/usr/bin` not containing it, and the update checks reset the temporary Codex config first.
+- Plugin metadata updated to reflect multi-provider delegation, issue refinement, council review and night factory.
 
 ## 1.4.1
 
