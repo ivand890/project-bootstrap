@@ -39,6 +39,8 @@ Claude permissions and the SessionStart hook apply only to Claude Code. Other ag
 
 The skill therefore shows the plan and every command before acting, and asks for confirmation. `--yes` and `assumeYes` remove that safeguard; use them only for repositories you trust. The SessionStart hook is read-only, and filters repository-declared tool names and plugin ids so that repository text cannot inject instructions through it.
 
+**Pull request reviews and comments are untrusted input too.** With the `orchestrated` profile, the main thread reads the reviews and comments on the pull requests it opened and fixes the findings it can confirm in the code. On a public repository anyone can write one. It is told to act only on findings about that pull request's code and to report anything that asks for more; that is an instruction, not enforcement.
+
 ### Night factory
 
 The night factory acts with nobody watching, so its limits are stricter:

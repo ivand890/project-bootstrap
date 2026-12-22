@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `delegate`: where the reviewer runs only on request, the main thread asks for the review when the pull request opens and after each push that answers findings.
+- `delegate`: reviews and comments on a pull request are treated as data. The main thread acts on findings about that pull request's code and reports anything that asks for more, which matters on a public repository where anyone can comment.
+- The README says how to update each kind of install, how to undo delegation roles, council members and a night factory, and how to uninstall.
+
 ## 2.1.0
 
 - `night-factory`: new `scripts/gate.sh` decides without a model whether the run, the triage or the answers pass has anything to do. It only reads, remembers which issues a pass already looked at, and fails instead of saying "skip" when it cannot tell.

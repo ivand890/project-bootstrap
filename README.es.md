@@ -35,6 +35,8 @@ Luego corre `/project-bootstrap:init-project` dentro de un proyecto, o pídele a
 
 Los permisos de Claude Code y el hook solo se aplican en Claude. Cada agente usa su propio entorno de ejecución y sus aprobaciones. Puedes ejecutar `bash skills/init-project/scripts/doctor.sh <ruta>` desde este repositorio.
 
+Para pasar a una versión nueva del plugin, corre `claude plugin marketplace update project-bootstrap` y `claude plugin update project-bootstrap@project-bootstrap`. Con las skills sueltas, corre `git pull` en tu copia; si no usaste `--link`, corre también `./install.sh` otra vez con el mismo `--target` y `--force`. Después corre `init-project --update` para actualizar los proyectos que ya preparaste.
+
 ## Qué hace
 
 | Paso | Resultado |
@@ -196,6 +198,10 @@ Un consejo completo son hasta nueve tareas delegadas, y el material se envía al
 2. Quita las entradas que no quieras de `.claude/settings.json`, o restáuralo con git.
 3. Con el perfil `orchestrated`, borra la sección del proyecto en `~/.codex/config.toml`, y `t3.json` si se creó.
 4. Borra la línea del proyecto en `~/.config/init-project/ready`.
+5. Borra `.agents/config.json` y `.agents/council.json` si registraste roles de delegación o miembros del consejo. Un proyecto migrado desde 1.x conserva además los originales en `.claude/`.
+6. Si hay una fábrica nocturna, pídele primero al hilo principal que la quite: eso borra las tareas programadas, el workflow de T3 si lo configuraste, y `.agents/night-factory.json`. Las cuatro etiquetas se quedan en GitHub; bórralas allí si no las quieres.
+
+Para quitar el plugin: `claude plugin uninstall project-bootstrap@project-bootstrap`. Si instalaste las skills sueltas, borra sus carpetas de los directorios de `--target` que aparecen en Instalación.
 
 ## Más información
 

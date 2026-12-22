@@ -35,6 +35,8 @@ Then run `/project-bootstrap:init-project` inside a project, or ask the main thr
 
 Claude Code permissions and the hook apply only in Claude. Other agents use their own sandbox and approvals. Run `bash skills/init-project/scripts/doctor.sh <path>` from this repository for a manual check.
 
+To get a new version of the plugin, run `claude plugin marketplace update project-bootstrap` and `claude plugin update project-bootstrap@project-bootstrap`. For plain skills, run `git pull` in the clone; without `--link`, also run `./install.sh` again with the same `--target` and `--force`. Then run `init-project --update` to refresh the projects you already set up.
+
 ## What it does
 
 | Step | Result |
@@ -196,6 +198,10 @@ A full council is up to nine delegated runs, and the material is sent to each me
 2. Remove the unwanted entries from `.claude/settings.json`, or restore it with git.
 3. With the `orchestrated` profile, delete the project's section from `~/.codex/config.toml`, and `t3.json` if it was created.
 4. Delete the project's line from `~/.config/init-project/ready`.
+5. Delete `.agents/config.json` and `.agents/council.json` if you recorded delegation roles or council members. A project migrated from 1.x also keeps the originals in `.claude/`.
+6. With a night factory, ask the main thread to remove it first: that deletes the scheduled tasks, the T3 workflow if you set one up, and `.agents/night-factory.json`. The four labels stay on GitHub; delete them there if you do not want them.
+
+To remove the plugin itself: `claude plugin uninstall project-bootstrap@project-bootstrap`. For plain skills, delete their folders from the `--target` directories listed under Install.
 
 ## Learn more
 
