@@ -12,7 +12,7 @@ Tests run against a throwaway `HOME` with a stub `claude`, so they never touch y
 
 - One concern per pull request, with a line in `CHANGELOG.md` under `## Unreleased` when it changes what a user sees.
 - CI runs the tests on Linux and macOS, and `shellcheck`. All three must pass.
-- A maintainer may ask for an automatic review with a `@codex review` comment. Its findings are checked against the code before anything is changed.
+- CodeRabbit reviews contributors' pull requests: once when they are ready for review, or when a maintainer comments `@coderabbitai review`. Its findings are checked against the code before anything is changed.
 - Report a vulnerability through [SECURITY.md](SECURITY.md), not in an issue or a pull request.
 
 ## Add an integration
