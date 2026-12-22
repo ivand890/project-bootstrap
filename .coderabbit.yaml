@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# One quiet review per contributor pull request. The maintainer's own pull
+# requests, and another pass after changes, only on "@coderabbitai review".
+reviews:
+  profile: quiet
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: false
+    ignore_usernames: ["ivand890"]
