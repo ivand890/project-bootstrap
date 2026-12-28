@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `init-project`: the proposed `implement` order is GPT Astra on Codex, Claude Opus and Gemini Neon, each in the newest version its provider offers. Roles a project already recorded do not change.
+
 ## 2.1.1
 
 - `delegate`: where the reviewer runs only on request, the main thread asks for the review when the pull request opens and after each push that answers findings.
