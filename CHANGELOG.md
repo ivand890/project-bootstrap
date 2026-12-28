@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.2
 
 - `init-project`: the proposed `implement` order is GPT Astra on Codex, Claude Opus and Gemini Neon, each in the newest version its provider offers. Roles a project already recorded do not change.
 
